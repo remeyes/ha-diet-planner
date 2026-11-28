@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.13.1
+- Szybkie, czyste zatrzymanie dodatku (obsługa SIGTERM) – restart i aktualizacja nie czekają już 10 s na zabicie procesu.
+
 ## 1.13.0
 - Encje dla widgetów na ekranie głównym HA: `sensor.diet_planner_dzisiaj` (posiłki na dziś z porcjami, krokami, „na świeżo”, rozmrażaniem i gotowaniem na zapas), `sensor.diet_planner_nastepny_posilek` i `sensor.diet_planner_lista_zakupow` (z podziałem na działy). Odświeżają się po każdej zmianie planu i co 5 minut. Podgląd danych: `api/ha`.
 

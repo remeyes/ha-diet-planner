@@ -8,6 +8,7 @@ import errno
 import json
 import mimetypes
 import re
+import signal
 import sys
 import threading
 import urllib.parse
@@ -422,6 +423,10 @@ def already_running(url):
         return False
 
 
+def _stop(signum, frame):
+    raise KeyboardInterrupt
+
+
 def main():
     global ADDON
     ap = argparse.ArgumentParser()
@@ -452,10 +457,14 @@ def main():
     print(f"Diet Planner: {url}  (dane: {storage.DATA})", flush=True)
     if args.open:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    # W kontenerze proces jest PID 1 i domyślnie ignoruje SIGTERM – bez tego Supervisor zabija go po 10 s (kod 137).
+    signal.signal(signal.SIGTERM, _stop)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":
