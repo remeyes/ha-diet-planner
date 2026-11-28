@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.13.0
+- Encje dla widgetów na ekranie głównym HA: `sensor.diet_planner_dzisiaj` (posiłki na dziś z porcjami, krokami, „na świeżo”, rozmrażaniem i gotowaniem na zapas), `sensor.diet_planner_nastepny_posilek` i `sensor.diet_planner_lista_zakupow` (z podziałem na działy). Odświeżają się po każdej zmianie planu i co 5 minut. Podgląd danych: `api/ha`.
+
 ## 1.12.1
 - Tłumaczenie: obcy tytuł zwrócony przez model bez zmian nie jest już liczony jako przetłumaczony. W Ustawieniach → AI jest lista takich tytułów i przycisk „Przetłumacz tytuły ponownie” (tytuły z 1.12.0 oznaczają się same).
 - Mocniejsze polecenie tłumaczenia tytułów (z przykładami); nazwy własne potraw zostają.

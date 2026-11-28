@@ -911,6 +911,16 @@ def shopping_op(plan, op, data, user=None):
 
 # --- Eksport Markdown ----------------------------------------------------------
 
+def portion_text(m, pid):
+    """Porcja osoby w posiłku: „1/2 garnka”, „2 szt.” albo „350 g”."""
+    sp = m.get("split") or {}
+    if sp.get("mode") == "shared":
+        return f"{sp['parts'][pid]}/{sp['total_parts']} garnka"
+    if sp.get("mode") == "pieces":
+        return f"{sp['counts'][pid]} szt."
+    return f"{round(sum(m['portions'].get(pid, {}).values()))} g"
+
+
 def to_markdown(plan):
     prods = {p["name"]: p for p in storage.products()}
     lib = {r["id"]: r for r in storage.recipes()}
@@ -939,13 +949,8 @@ def to_markdown(plan):
             s = plan["slots"][m["slot"]]
             cells = []
             for p in P:
-                ing = m["portions"].get(p["id"], {})
                 n = m["nutrition"].get(p["id"], [0, 0, 0, 0])
-                sp = m.get("split") or {}
-                how = (f"{sp['parts'][p['id']]}/{sp['total_parts']} garnka" if sp.get("mode") == "shared"
-                       else f"{sp['counts'][p['id']]} szt." if sp.get("mode") == "pieces"
-                       else f"{round(sum(ing.values()))} g")
-                cells.append(f"{how} · {n[0]:.0f} kcal · {n[1]:.0f}/{n[2]:.0f}/{n[3]:.0f}")
+                cells.append(f"{portion_text(m, p['id'])} · {n[0]:.0f} kcal · {n[1]:.0f}/{n[2]:.0f}/{n[3]:.0f}")
             o.append(f"| {s['time']} | {s['name']} | {m['name']} | " + " | ".join(cells) + " |")
         di = str(plan["days"].index(day))
         prep = plan.get("prep") or {}

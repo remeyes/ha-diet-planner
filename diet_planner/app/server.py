@@ -21,6 +21,7 @@ sys.path.insert(0, str(APP))
 import ai  # noqa: E402
 import books  # noqa: E402
 import diet_agent  # noqa: E402
+import ha_entities  # noqa: E402
 import instructions_job  # noqa: E402
 import mdfields  # noqa: E402
 import nutrition  # noqa: E402
@@ -75,6 +76,7 @@ def state():
 
 def save_plan(plan):
     storage.save_plan(plan, planner.to_markdown(plan))
+    ha_entities.notify()
     return plan
 
 
@@ -130,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, state())
             if p == "/api/inbox":
                 return self._send(200, {"items": recipe_agent.inbox()})
+            if p == "/api/ha":
+                return self._send(200, ha_entities.build_all())
             if p == "/api/ai":
                 return self._send(200, ai_info())
             if p == "/api/instructions":
@@ -289,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                 f = storage.path("plans", week + ext)
                 if f.exists():
                     f.unlink()
+            ha_entities.notify()
             return self._send(200, {"ok": True})
         plan = storage.load_plan(week)
         if plan is None:
@@ -429,6 +434,8 @@ def main():
     storage.ensure_seed()
     books.recover()
     nutrition.refresh_all()
+    if args.addon:
+        ha_entities.start()
     host = "0.0.0.0" if args.addon else "127.0.0.1"
     url = f"http://127.0.0.1:{args.port}"
     try:

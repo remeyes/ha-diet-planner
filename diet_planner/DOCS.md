@@ -116,3 +116,31 @@ Gdy w repozytorium pojawi się nowa wersja, HA pokaże ją w **Ustawienia → Ak
 
 - **Panel jest pusty albo pokazuje błąd:** otwórz zakładkę **Dziennik** dodatku i sprawdź komunikaty.
 - **Strona zwraca „Dostęp tylko przez Home Assistant”:** dodatek przyjmuje połączenia wyłącznie przez panel HA. To celowe zabezpieczenie.
+
+## Encje dla widgetów (ekran główny HA)
+
+Dodatek sam tworzy w HA trzy encje z danymi – wygląd karty ustawiasz w HA (np. karta Markdown albo dowolna karta z szablonami). Encje odświeżają się kilka sekund po każdej zmianie planu (odhaczenie zakupu, zamiana dania, nowy plan) i co 5 minut (zmiana dnia, najbliższy posiłek, restart HA).
+
+**`sensor.diet_planner_dzisiaj`** – stan: dzień i data (np. `Sobota 28.11`) albo `brak planu`. Atrybuty:
+- `date`, `week`, `day`, `persons` (`id`, `name`, `kcal` – cel), `totals` (`{osoba: {kcal, protein, carbs, fat}}`);
+- `meals` – lista posiłków: `time`, `slot`, `name`, `recipe_id`, `minutes`, `kcal{osoba}`, `macros{osoba}`, `portion{osoba}` (np. `1/2 garnka`, `2 szt.`, `350 g`), `ingredients{osoba: [{product, amount_text}]}`, `prep_notes`, `steps`, `storage`, `from_fridge`, `from_freezer`, `fresh_minutes`, `fresh_steps` (co dorobić na świeżo w trybie meal prepu), `batch_days` (dni, na które gotujesz na zapas);
+- `cooking_today` – co dziś ugotować na zapas (`label`, `name`, `for`, `minutes`, `before_week`);
+- `prep_sessions` – sesje meal prepu na dziś (w niedzielę także z planu następnego tygodnia): `label`, `minutes`, `done`/`total`, `tasks` (`name`, `steps`, `amount_text`, `checked`, `containers`);
+- `thaw_tonight` – co wieczorem przełożyć z zamrażarki do lodówki.
+
+**`sensor.diet_planner_nastepny_posilek`** – stan: nazwa najbliższego posiłku (posiłek liczy się jako bieżący jeszcze 45 min po swojej godzinie; po ostatnim – pierwszy jutrzejszy). Atrybuty jak pojedynczy element `meals` oraz `date`, `day`, `today`, `minutes_until`, `persons`.
+
+**`sensor.diet_planner_lista_zakupow`** – stan: liczba pozycji do kupienia albo `brak planu`. Atrybuty: `week`, `total`, `remaining`, `items` (`name`, `amount_text`, `dept`, `checked`, `custom`, `checked_by`), `by_dept` (`{dział: ["jajka – 10 szt.", …]}` – tylko do kupienia), `next_week` (to samo dla planu na przyszły tydzień albo `null`).
+
+Przykład w szablonie: `{{ state_attr('sensor.diet_planner_dzisiaj', 'meals') | map(attribute='name') | list }}`.
+
+Podgląd tych danych w przeglądarce: adres panelu + `/api/ha`.
+
+Atrybuty z krokami przepisów bywają duże (ponad 16 KB) – HA wtedy nie zapisuje ich w historii, ale encje działają normalnie. Żeby uniknąć ostrzeżeń w logu, wyklucz je z historii w `configuration.yaml`:
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.diet_planner_*
+```
