@@ -849,6 +849,29 @@ def prep_toggle(plan, task_id, checked):
     return plan
 
 
+def lacks_mise(plan):
+    """Plan zapisany przed wersją z listą krojenia (1.14.0)."""
+    if plan.get("prep_mode") == "weekly":
+        prep = plan.get("prep") or {}
+        return "mise_day" not in prep or any("mise" not in s for s in prep.get("sessions", []))
+    return "mise_days" not in plan
+
+
+def upgrade_plans():
+    """Dokłada listę krojenia do zapisanych planów, które jej nie mają. Tylko przeliczenie (rebuild):
+    dania, porcje i odhaczenia zostają bez zmian. Zwraca listę przeliczonych tygodni."""
+    done = []
+    for week in storage.list_weeks():
+        with storage.LOCK:
+            plan = storage.load_plan(week)
+            if not plan or not lacks_mise(plan):
+                continue
+            plan = rebuild(plan)
+            storage.save_plan(plan, to_markdown(plan))
+        done.append(week)
+    return done
+
+
 def mise_toggle(plan, item_id, checked):
     """Odhaczenie pozycji przygotowania składników (id „mise:<sesja|dzień>:<produkt>”)."""
     done = [x for x in plan.get("mise_checked") or [] if x != item_id]

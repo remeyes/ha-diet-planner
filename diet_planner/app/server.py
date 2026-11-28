@@ -446,6 +446,12 @@ def main():
     ADDON = args.addon
     storage.ensure_seed()
     books.recover()
+    try:
+        up = planner.upgrade_plans()
+        if up:
+            print(f"Dodano listę krojenia do planów: {', '.join(up)}", flush=True)
+    except Exception as e:  # noqa: BLE001 – stary plan nie może zablokować startu
+        print(f"Nie udało się przeliczyć starych planów: {e}", flush=True)
     nutrition.refresh_all()
     if args.addon:
         ha_entities.start()
