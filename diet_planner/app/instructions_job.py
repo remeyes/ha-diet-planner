@@ -1,4 +1,4 @@
-"""Jednorazowe rozpisanie instrukcji (przed gotowaniem, kroki, przechowywanie) i sposobu porcjowania
+"""Jednorazowe rozpisanie instrukcji (przed gotowaniem, kroki, przechowywanie, przygotowanie składników) i sposobu porcjowania
 dla przepisów w bibliotece i szkiców w „Do przejrzenia”, które mają jeszcze stary, skrótowy opis.
 
 Działa w tle (wątek), paczkami po kilka przepisów. Postęp: library/instructions_job.json.
@@ -42,7 +42,8 @@ def _model(choice):
 def pending(skipped=()):
     """Przepisy do rozpisania: (rodzaj, id, przepis z polem id)."""
     def todo(r):
-        return nutrition.needs_rewrite(r) or nutrition.needs_serving(r) or nutrition.needs_prep_plan(r)
+        return (nutrition.needs_rewrite(r) or nutrition.needs_serving(r) or nutrition.needs_prep_plan(r)
+                or nutrition.needs_mise(r))
     out = [("recipe", r["id"], r) for r in storage.recipes() if todo(r)]
     out += [("draft", d["id"], {**d["recipe"], "id": d["id"]}) for d in recipe_agent.inbox() if todo(d["recipe"])]
     return [x for x in out if x[1] not in set(skipped)]
@@ -68,7 +69,7 @@ def estimate(choice="import"):
     batches = ([rw[i:i + recipe_agent.REWRITE_BATCH] for i in range(0, len(rw), recipe_agent.REWRITE_BATCH)] +
                [cl[i:i + recipe_agent.CLASSIFY_BATCH] for i in range(0, len(cl), recipe_agent.CLASSIFY_BATCH)])
     tin = sum(len(recipe_agent.rewrite_prompt([r for _, _, r in b])) / 3.2 + 1500 for b in batches)
-    tout = len(rw) * (TOKENS_OUT_PER_RECIPE + 350) + len(cl) * 380
+    tout = len(rw) * (TOKENS_OUT_PER_RECIPE + 450) + len(cl) * 480
     pr = ai.price(model) or (0, 0)
     p_in, p_out = pr
     est = {"recipes": len(items), "batches": len(batches), "model": model, "choice": choice,
@@ -155,8 +156,8 @@ def _run(model):
                 s = _state()
                 _update(errors=(s.get("errors", []) + [f"{', '.join(r['name'] for _, _, r in batch)}: {e}"])[-20:])
             _apply(results)
-            missing = [i for _, i, _ in batch if i not in results]
-            skipped += missing
+            still = {i for _, i, _ in pending(skipped)}  # brak wyniku albo wciąż niekompletny – nie kręć się w kółko
+            skipped += [i for _, i, _ in batch if i in still]
             s = _state()
             _update(done=s.get("done", 0) + len(results), skipped=skipped)
     except Exception as e:  # noqa: BLE001

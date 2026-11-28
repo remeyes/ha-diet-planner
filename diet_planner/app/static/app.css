@@ -454,3 +454,19 @@ ul.portion li:last-child { border-bottom: 0; }
 .plink:hover { color: var(--accent-text); }
 .merge { margin-top: 8px; }
 .merge .row input { flex: 1 1 200px; }
+
+/* Przygotowanie składników (krojenie na początku sesji / dnia) */
+details.misecard > summary { cursor: pointer; list-style: none; display: flex; gap: 12px; align-items: center; }
+details.misecard > summary::-webkit-details-marker { display: none; }
+details.misecard > summary .ico { font-size: 26px; }
+details.misecard > summary > div { flex: 1; min-width: 0; }
+details.misecard > summary b { display: block; }
+details.misecard[open] > summary .chevron { transform: rotate(180deg); }
+details.misecard > .sub { margin: 10px 0 0; }
+details.misecard > .trow:first-of-type { margin-top: 8px; }
+.trow.mise .mise-b { flex: 1; min-width: 0; }
+.trow.mise .mise-h { display: flex; justify-content: space-between; gap: 10px; }
+.trow.mise ul { margin: 2px 0 0; padding-left: 18px; font-size: 14px; }
+.trow.mise.done .mise-b { opacity: .55; }
+.trow.mise.done .tn { text-decoration: line-through; }
+.misenote { margin: 0 0 10px; }

@@ -302,6 +302,7 @@ function dayHtml(p, di) {
     h += `<div class="card cook"><div class="ico">👩‍🍳</div><div><b>${c.cook_day < 0 ? "Ugotuj przed tygodniem" : "Dziś gotujesz na zapas"}: ${esc(niceName(c.name))}</b>
       <small>${esc(c.label)} · obiad na: ${esc(c.for)} · ok. ${c.time} min</small></div></div>`;
   }
+  h += miseCard((prep ? prep.mise_day : p.mise_days)?.[String(di)], prep ? "Najpierw przygotuj składniki na dziś (na świeżo)" : "Najpierw przygotuj składniki na dziś");
   // Dziś: wyróżnij najbliższy posiłek, wcześniejsze przygaś.
   let next = -1;
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -353,7 +354,9 @@ function mealBody(p, day, m, si, key, r, prep) {
     const freshBox = fr && (fr.from_fridge.length || fr.from_freezer.length) ? `<div class="freshbox"><b>⚡ Dziś na świeżo · ok. ${fr.minutes} min</b>
       <p class="sub">Z lodówki: ${esc([...fr.from_fridge, ...fr.from_freezer].join(", "))}${fr.from_freezer.length ? " (rozmrożone)" : ""}</p>
       <ol>${fr.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>` : "";
-    inner = `${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}<p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
+    const miseNote = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))))
+      ? `<p class="sub misenote">🔪 Krojenie i przygotowanie składników robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} – lista „Najpierw przygotuj składniki”.</p>` : "";
+    inner = `${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}<p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
   } else {
     inner = `<div class="tscroll"><table class="ing"><thead><tr><th></th>${p.persons.map(pe => `<th>${esc(pe.name)}</th>`).join("")}</tr></thead><tbody>
       ${[["kcal", 0, ""], ["Białko", 1, " g"], ["Węglowodany", 2, " g"], ["Tłuszcze", 3, " g"]].map(([l, ix, u]) =>
@@ -393,11 +396,30 @@ function taskRow(x) {
       <ol>${x.steps.map(st => `<li>${esc(st)}</li>`).join("")}</ol>
       <p class="sub">${esc(x.amount_text)}${x.recipes.length ? ` · do: ${esc(x.recipes.map(niceName).join(", "))}` : ""}</p></details></div>`;
 }
+/* ---------- Przygotowanie składników (krojenie na początku) ---------- */
+function miseRow(x) {
+  return `<div class="trow mise ${x.checked ? "done" : ""}">
+    <button class="check ${x.checked ? "on" : ""}" data-act="misetoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)}">${x.checked ? "✓" : ""}</button>
+    <div class="mise-b"><div class="mise-h"><span class="tn">${x.meat ? "🥩" : "🔪"} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
+      <ul>${x.cuts.map(c => `<li>${x.cuts.length > 1 ? `<b>${esc(c.text)}</b> ` : ""}${esc(c.action)}${x.auto ? ' <small class="sub" title="Zgadnięte po rodzaju produktu – dokładny sposób krojenia uzupełni zadanie AI w Ustawieniach">(ogólnie)</small>' : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small></li>`).join("")}</ul></div></div>`;
+}
+function miseLists(p) {
+  const pr = p.prep_mode === "weekly" ? p.prep : null;
+  return pr ? [...(pr.sessions || []).map(s => s.mise || []), ...Object.values(pr.mise_day || {})] : Object.values(p.mise_days || {});
+}
+function miseCard(list, title) {
+  if (!list?.length) return "";
+  const done = list.filter(x => x.checked).length, meat = list.some(x => x.meat) && list.some(x => !x.meat);
+  return `<details class="card misecard" ${done < list.length ? "open" : ""}><summary><span class="ico">🔪</span><div><b>${title}</b>
+    <small class="sub">${list.length} ${plural(list.length, "produkt", "produkty", "produktów")}${done ? ` · ${done}/${list.length} ✓` : ""} · pokrój wszystko naraz, potem gotuj</small></div>${CHEVRON}</summary>
+    ${meat ? `<p class="sub">Najpierw warzywa i owoce, mięso i ryby na końcu – na osobnej desce.</p>` : ""}${list.map(miseRow).join("")}</details>`;
+}
 function prepView(p) {
   return p.prep.sessions.map(ses => {
     const done = ses.tasks.filter(x => x.checked).length;
     const phase = x => x.phase || (["piekarnik", "garnek"].includes(x.equipment) ? "start" : "meanwhile");
     const start = ses.tasks.filter(x => phase(x) === "start"), mid = ses.tasks.filter(x => phase(x) !== "start");
+    const mise = ses.mise || [], n0 = mise.length ? 1 : 0;
     const byDay = {};
     ses.tasks.forEach(x => x.containers.forEach(c => (byDay[c.day] ||= []).push(c)));
     const pack = Object.keys(byDay).map(Number).sort((a, b) => a - b).map(d => `<div class="pack"><b>${esc(p.days[d].short)} ${shortDate(p.days[d].date)}</b><ul>
@@ -406,10 +428,11 @@ function prepView(p) {
     const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${list.map(taskRow).join("")}</div>` : "";
     return `<div class="card prephead"><h2>🧑‍🍳 ${esc(ses.label)}</h2>
         <p>${sessionLine(ses)}</p><div class="bar"><i style="width:${ses.tasks.length ? done / ses.tasks.length * 100 : 0}%"></i></div>
-        <p class="sub">${ses.day < 0 ? "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. Stuknij zadanie, żeby zobaczyć kroki." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
-      ${sec(1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
-      ${sec(start.length ? 2 : 1, "W międzyczasie", "Patelnia, krojenie, sosy.", mid)}
-      <div class="card prepsec"><h3><span class="num">${(start.length ? 1 : 0) + (mid.length ? 1 : 0) + 1}</span> Pakowanie</h3>
+        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Stuknij zadanie, żeby zobaczyć kroki." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
+      ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${mise.map(miseRow).join("")}</div>` : ""}
+      ${sec(n0 + 1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
+      ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}
+      <div class="card prepsec"><h3><span class="num">${n0 + (start.length ? 1 : 0) + (mid.length ? 1 : 0) + 1}</span> Pakowanie</h3>
         <p class="sub">Przestudzone porcje do pojemników z karteczką dnia. 🧊 = do zamrażarki, 📦 = do lodówki.</p>${pack}</div>`;
   }).join("");
 }
@@ -894,6 +917,8 @@ function recipeEditor(r) {
   draft.steps = stepsOf(draft).join("\n");
   draft.prep_notes = textList(draft.prep_notes).join("\n");
   draft.storage = draft.storage || "";
+  draft.__hadMise = Array.isArray(draft.mise);
+  draft.mise = (Array.isArray(draft.mise) ? draft.mise : []).map(x => `${x.product}: ${x.action}`).join("\n");
   const sv0 = servingOf(draft);
   draft.serving = { mode: sv0.mode, unit: sv0.unit || "", units_per_portion: sv0.units_per_portion || "" };
   draft.__svAuto = sv0.auto ? sv0.mode : null;
@@ -919,6 +944,8 @@ function renderEditor() {
     <div id="prodform"></div>
     <label class="l" style="margin-top:14px">🔥 Przed gotowaniem <small class="sub">– jedna uwaga w linii, np. „Rozgrzej piekarnik do 200°C”</small></label>
     <textarea data-d="prep_notes" rows="3" placeholder="Rozgrzej piekarnik do 200°C (góra–dół)&#10;Wyłóż blachę papierem do pieczenia">${esc(draft.prep_notes)}</textarea>
+    <label class="l" style="margin-top:14px">🔪 Przygotowanie składników <small class="sub">– „produkt: czynność” w linii; aplikacja sumuje je z innych dań i każe zrobić na początku gotowania</small></label>
+    <textarea data-d="mise" rows="3" placeholder="cebula: obierz i pokrój w kostkę&#10;papryka czerwona: umyj i pokrój w paski">${esc(draft.mise)}</textarea>
     <label class="l" style="margin-top:14px">Przygotowanie krok po kroku <small class="sub">– jeden krok w linii, bez gramatur</small></label>
     <textarea data-d="steps" rows="8" placeholder="Pokrój cebulę w kostkę.&#10;Zeszklij ją na średnim ogniu, ok. 3 min.">${esc(draft.steps)}</textarea>
     ${draft.meal_prep ? `<label class="l" style="margin-top:14px">🧊 Przechowywanie i odgrzewanie</label>
@@ -1239,6 +1266,11 @@ document.addEventListener("click", e => {
       task.checked = !task.checked; render();
       setPlan(await api(`api/plans/${S.week}/shopping`, { op: "prep_toggle", id: task.id, checked: task.checked })); render();
     }),
+    misetoggle: () => guard(async () => {
+      const it = miseLists(S.plan).flat().find(x => x.id === t.dataset.id); if (!it) return;
+      it.checked = !it.checked; render();
+      setPlan(await api(`api/plans/${S.week}/shopping`, { op: "mise_toggle", id: it.id, checked: it.checked })); render();
+    }),
     prepmode: () => { S.prepMode = t.dataset.m; $$("#modal [data-act=prepmode]").forEach(b => b.classList.toggle("active", b.dataset.m === S.prepMode));
       const pl = $("#modal .preplimit"); if (pl) pl.hidden = S.prepMode !== "weekly"; },
     preplimit: () => { S.prepLimit = +t.dataset.m; $$("#modal [data-act=preplimit]").forEach(b => b.classList.toggle("active", +b.dataset.m === S.prepLimit)); },
@@ -1314,6 +1346,8 @@ document.addEventListener("click", e => {
     saverecipe: () => guard(async () => {
       if (!draft.__hadPrep && !String(draft.prep_notes || "").trim()) delete draft.prep_notes;  // stary przepis – zostaje do rozpisania
       delete draft.__hadPrep;
+      if (!draft.__hadMise && !String(draft.mise || "").trim()) delete draft.mise;  // brak – uzupełni zadanie AI / reguła
+      delete draft.__hadMise;
       if (draft.__svAuto && draft.serving.mode === draft.__svAuto) delete draft.serving;  // zgadnięte – zostaw dla agenta
       delete draft.__svAuto;
       if (draft.__inbox) {

@@ -296,6 +296,16 @@ def _rename_in_prep_plans(con, rids, old, new):
             if old in prods:
                 c["products"] = list(dict.fromkeys(new if x == old else x for x in prods))
                 changed = True
+        mise = d.get("mise") if isinstance(d.get("mise"), list) else []
+        if any(isinstance(x, dict) and x.get("product") == old for x in mise):
+            seen = set()
+            d["mise"] = []
+            for x in mise:
+                x = {**x, "product": new if x.get("product") == old else x.get("product")}
+                if x["product"] not in seen:
+                    seen.add(x["product"])
+                    d["mise"].append(x)
+            changed = True
         if changed:
             con.execute("UPDATE recipes SET data=? WHERE id=?", (db.dumps(d), rid))
 

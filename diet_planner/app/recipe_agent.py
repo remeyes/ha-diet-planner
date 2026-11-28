@@ -46,7 +46,15 @@ i wykończenie na świeżo w dniu posiłku:
   krojenie sałat i miękkich owoców, sosy jogurtowe, składanie kanapek i wrapów. Składniki użyte tylko na świeżo nie
   trafiają do żadnego etapu.
 - `on_day` – wykończenie w dniu posiłku: `minutes` i `steps` (np. „Odgrzej ryż i sos”, „Usmaż kurczaka 6–7 min”).
-- Danie robione w całości na świeżo (np. jajecznica, owoc, jogurt) – pusta lista `components`, kroki w `on_day`."""
+- Danie robione w całości na świeżo (np. jajecznica, owoc, jogurt) – pusta lista `components`, kroki w `on_day`.
+
+Przygotowanie składników (`mise`) – aplikacja zbiera je z kilku dań i każe zrobić NA POCZĄTKU gotowania, raz dla
+wszystkich (np. cała cebula na trzy dania naraz). Lista pozycji: `product` – DOKŁADNA nazwa składnika przepisu,
+`action` – krótko, w trybie rozkazującym, z rodzajem cięcia wziętym z kroków, np. „obierz i pokrój w kostkę”,
+„pokrój w piórka”, „posiekaj drobno”, „zetrzyj na tarce o grubych oczkach”, „umyj i pokrój w plastry”,
+„pokrój w kostkę 2 cm”, „umyj i osusz”. Tylko składniki, które trzeba umyć, obrać, pokroić, posiekać lub zetrzeć.
+NIE wpisuj: odmierzania, odsączania puszek, mrożonek, kasz, ryżu, makaronu, nabiału i produktów gotowych do użycia.
+Pusta lista, gdy nic nie trzeba przygotować."""
 
 
 INSTRUCTION_RULES = """Instrukcje (piszesz je własnymi słowami, jasno, w trybie rozkazującym, dla osoby gotującej z telefonem):
@@ -103,6 +111,10 @@ PREP_PROPS = {"prep_plan": {"type": "object", "additionalProperties": False, "re
                                 "on_day": {"type": "object", "additionalProperties": False, "required": ["minutes", "steps"],
                                            "properties": {"minutes": {"type": "integer"},
                                                           "steps": {"type": "array", "items": {"type": "string"}}}}}}}
+MISE_PROPS = {"mise": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                  "required": ["product", "action"],
+                                                  "properties": {"product": {"type": "string"},
+                                                                 "action": {"type": "string"}}}}}
 
 SERVING_PROPS = {"serving_mode": {"type": "string", "enum": ["shared", "pieces", "individual"]},
                  "unit": {"type": "string"}, "units_per_portion": {"type": "number"}}
@@ -123,7 +135,7 @@ def _schema():
     rec = {"type": "object", "additionalProperties": False,
            "required": ["name", "servings", "time", "slots", "meal_prep", "ingredients",
                         "prep_notes", "steps", "storage", "serving_mode", "unit", "units_per_portion", "prep_plan",
-                        "chapter"],
+                        "mise", "chapter"],
            "properties": {
                "name": {"type": "string"}, "servings": {"type": "integer"}, "time": {"type": "integer"},
                "slots": {"type": "array", "items": {"type": "string", "enum": SLOTS}},
@@ -131,7 +143,7 @@ def _schema():
                "prep_notes": {"type": "array", "items": {"type": "string"}},
                "steps": {"type": "array", "items": {"type": "string"}},
                "storage": {"type": "string"}, "chapter": {"type": "string"},
-               **SERVING_PROPS, **PREP_PROPS}}
+               **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS}}
     return {"type": "object", "additionalProperties": False, "required": ["recipes"],
             "properties": {"recipes": {"type": "array", "items": rec}}}
 
@@ -157,11 +169,11 @@ CLASSIFY_BATCH = 8
 def _rewrite_schema():
     item = {"type": "object", "additionalProperties": False,
             "required": ["id", "prep_notes", "steps", "storage", "serving_mode", "unit", "units_per_portion",
-                         "prep_plan"],
+                         "prep_plan", "mise"],
             "properties": {"id": {"type": "string"},
                            "prep_notes": {"type": "array", "items": {"type": "string"}},
                            "steps": {"type": "array", "items": {"type": "string"}},
-                           "storage": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS}}
+                           "storage": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS}}
     return {"type": "object", "additionalProperties": False, "required": ["recipes"],
             "properties": {"recipes": {"type": "array", "items": item}}}
 
@@ -196,13 +208,16 @@ def rewrite_instructions(recipes, model=None):
         pp = nutrition.clean_prep_plan(item.get("prep_plan"), r)
         if pp:
             ins["prep_plan"] = pp
+        mise = nutrition.clean_mise(item.get("mise"), r)
+        if mise is not None:
+            ins["mise"] = mise
         if ins["steps"]:
             result[r["id"]] = ins
     return result
 
 
 CLASSIFY_SYSTEM = """Jesteś agentem przepisów w domowej aplikacji do planowania diety. Dla każdego przepisu określ
-sposób porcjowania i rozbicie na etapy meal prepu. Nie zmieniaj dania. W `products` używaj dokładnych nazw
+sposób porcjowania, rozbicie na etapy meal prepu i przygotowanie składników. Nie zmieniaj dania. W `products` używaj dokładnych nazw
 składników podanych przy przepisie. Zwróć wynik dla KAŻDEGO przepisu, z jego `id` bez zmian.
 
 """ + SERVING_RULES + "\n\n" + PREP_RULES
@@ -213,8 +228,8 @@ def classify_serving(recipes, model=None):
     bez ruszania instrukcji."""
     by_id = {r["id"]: r for r in recipes}
     item = {"type": "object", "additionalProperties": False,
-            "required": ["id", "serving_mode", "unit", "units_per_portion", "prep_plan"],
-            "properties": {"id": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS}}
+            "required": ["id", "serving_mode", "unit", "units_per_portion", "prep_plan", "mise"],
+            "properties": {"id": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS}}
     schema = {"type": "object", "additionalProperties": False, "required": ["recipes"],
               "properties": {"recipes": {"type": "array", "items": item}}}
     out = ai.ask_json([{"type": "text", "text": rewrite_prompt(recipes)}], schema, purpose="porcjowanie i meal prep",
@@ -234,6 +249,9 @@ def classify_serving(recipes, model=None):
         elif isinstance(it.get("prep_plan"), dict):  # model uznał, że wszystko na świeżo – zapamiętaj to
             res["prep_plan"] = {"components": [], "on_day": {"minutes": int(r.get("time") or 15),
                                                              "steps": nutrition.steps_list(r)}}
+        mise = nutrition.clean_mise(it.get("mise"), r)
+        if mise is not None:
+            res["mise"] = mise
         if res:
             result[r["id"]] = res
     return result
@@ -319,6 +337,9 @@ def build_draft(raw, source=None, prods=None):
     pp = nutrition.clean_prep_plan(raw.get("prep_plan"), recipe)
     if pp:
         recipe["prep_plan"] = pp
+    mise = nutrition.clean_mise(raw.get("mise"), recipe)
+    if mise is not None:
+        recipe["mise"] = mise
     sv = nutrition.clean_serving(raw.get("serving") or {"mode": raw.get("serving_mode"), "unit": raw.get("unit"),
                                                         "units_per_portion": raw.get("units_per_portion")})
     if sv:
@@ -436,6 +457,12 @@ def accept(draft_id, edited=None):
         rec.update(nutrition.instructions(rec))
         if not had_prep and not rec["prep_notes"]:
             del rec["prep_notes"]  # stary szkic – zostaje do rozpisania przez AI
+        raw_mise = rec.get("mise")
+        mise = nutrition.clean_mise(nutrition.parse_mise_text(raw_mise) if isinstance(raw_mise, str) else raw_mise, rec)
+        if mise is None:
+            rec.pop("mise", None)
+        else:
+            rec["mise"] = mise
         products = storage.products()
         names = storage.known_names()
         used = {i["product"] for i in rec["ingredients"]}

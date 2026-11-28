@@ -7,7 +7,7 @@ import re
 
 import mdfields
 import storage
-from nutrition import amount_text, instructions, nutrition, prep_plan_of, rnd, serving_of  # noqa: F401 (używane też przez inne moduły)
+from nutrition import amount_text, instructions, mise_of, nutrition, prep_plan_of, rnd, serving_of  # noqa: F401 (używane też przez inne moduły)
 
 DAY_NAMES = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
 DAY_SHORT = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
@@ -682,28 +682,94 @@ def _who(plan, m, prods_of):
         for p in P)
 
 
+def _meal_total(m):
+    """Łączne gramy produktów posiłku (wszystkie osoby)."""
+    total = dict((m.get("split") or {}).get("total") or {})
+    if not total:
+        for por in m["portions"].values():
+            for k, g in por.items():
+                total[k] = total.get(k, 0) + g
+    return total
+
+
+# --- Przygotowanie składników: krojenie na początku każdej sesji / dnia gotowania ---------
+
+MISE_MEAT_DEPT = "Mięso i ryby"
+
+
+def mise_add(acc, recipe, amounts, prods, only=None):
+    """Dolicza do `acc` składniki przepisu do przygotowania (tylko produkty z `only`, gdy podane)."""
+    mo = mise_of(recipe, prods)
+    for it in mo["items"]:
+        k = it["product"]
+        g = amounts.get(k, 0)
+        if g <= 0 or (only is not None and k not in only):
+            continue
+        e = acc.setdefault(k, {"total": 0, "cuts": {}, "auto": False})
+        e["total"] += g
+        e["auto"] = e["auto"] or mo["auto"]
+        c = e["cuts"].setdefault(it["action"], {"action": it["action"], "grams": 0, "recipes": []})
+        c["grams"] += g
+        if recipe["name"] not in c["recipes"]:
+            c["recipes"].append(recipe["name"])
+
+
+def mise_list(acc, scope, prods, checked=()):
+    """Zbiorcza lista „co pokroić i ile łącznie”: warzywa i owoce najpierw, mięso i ryby na końcu."""
+    out = []
+    for k, e in acc.items():
+        prod = prods.get(k, {})
+        cuts = sorted(e["cuts"].values(), key=lambda c: -c["grams"])
+        for c in cuts:
+            c["grams"] = round(c["grams"], 1)
+            c["text"] = amount_text(prod, c["grams"])
+        iid = f"mise:{scope}:{k}"
+        out.append({"id": iid, "product": k, "total": round(e["total"], 1), "total_text": amount_text(prod, e["total"]),
+                    "cuts": cuts, "auto": e["auto"], "meat": prod.get("dept") == MISE_MEAT_DEPT,
+                    "checked": iid in set(checked)})
+    return sorted(out, key=lambda x: (x["meat"], -x["total"], x["product"]))
+
+
+def mise_days(plan, lib, prods):
+    """Gotowanie dzień po dniu: jedna lista przygotowania na dzień (dania z tego dnia + partie na zapas
+    gotowane tego dnia wieczorem – niedzielne trafiają na poniedziałek)."""
+    acc = {}
+    for d, day in enumerate(plan["days"]):
+        for m in day["meals"]:
+            r = lib.get(m["recipe"])
+            if not r:
+                continue
+            b = m.get("batch")
+            cook = max(0, b[0] - 1) if b else d
+            mise_add(acc.setdefault(cook, {}), r, _meal_total(m), prods)
+    checked = plan.get("mise_checked") or []
+    return {str(d): mise_list(a, f"d{d}", prods, checked) for d, a in sorted(acc.items()) if a}
+
+
 def weekly_prep(plan, lib, prods):
     """Sesje przygotowań (niedziela, ewentualnie środa), rozmrażanie i wykończenia na świeżo."""
     old = {t["id"]: t.get("checked", False) for s in (plan.get("prep") or {}).get("sessions", []) for t in s["tasks"]}
+    checked = plan.get("mise_checked") or []
     tasks, thaw, fresh = {}, {}, {}
+    mise_ses, mise_fresh = {}, {}
     for d, day in enumerate(plan["days"]):
         for m in day["meals"]:
             r = lib.get(m["recipe"])
             if not r:
                 continue
             pp = prep_plan_of(r)
-            sp = m.get("split") or {}
-            total = sp.get("total") or {}
-            if not total:
-                for por in m["portions"].values():
-                    for k, g in por.items():
-                        total[k] = total.get(k, 0) + g
+            total = _meal_total(m)
+            in_comp = {k for c in pp["components"] for k in c["products"]}
+            mise_add(mise_fresh.setdefault(d, {}), r, total, prods,
+                     only={k for k in total if k not in in_comp})  # składniki wykończenia na świeżo
             slot_name = plan["slots"][m["slot"]]["name"]
             fr = fresh.setdefault(str(d), {}).setdefault(str(m["slot"]), {
                 "minutes": pp["on_day"]["minutes"], "steps": list(pp["on_day"]["steps"]),
                 "from_fridge": [], "from_freezer": [], "auto": pp["auto"]})
             for c in pp["components"]:
                 session, where = place(d, c)
+                mise_add((mise_fresh.setdefault(d, {}) if session is None else mise_ses.setdefault(session, {})),
+                         r, total, prods, only=set(c["products"]))
                 if session is None:
                     fr["steps"] = c["steps"] + fr["steps"]
                     fr["minutes"] += c["minutes"]
@@ -743,8 +809,10 @@ def weekly_prep(plan, lib, prods):
         active = sum(t["active"] for t in ts) + PACKING_MIN
         longest = max(t["minutes"] for t in ts)
         sessions.append({"day": sid, "label": label, "minutes": _round5(max(longest, active)),
-                         "active": _round5(active), "tasks": ts})
-    return {"sessions": sessions, "thaw": thaw, "fresh": fresh}
+                         "active": _round5(active), "tasks": ts,
+                         "mise": mise_list(mise_ses.get(sid, {}), f"s{sid}", prods, checked)})
+    mise_day = {str(d): mise_list(a, f"d{d}", prods, checked) for d, a in sorted(mise_fresh.items()) if a}
+    return {"sessions": sessions, "thaw": thaw, "fresh": fresh, "mise_day": mise_day}
 
 
 def refresh(plan):
@@ -766,7 +834,7 @@ def refresh(plan):
     new["shopping"] = plan.get("shopping", {"items": []})
     if plan.get("prep"):
         new["prep"] = plan["prep"]
-    for k in ("agent", "generated"):
+    for k in ("agent", "generated", "mise_checked"):
         if plan.get(k):
             new[k] = plan[k]
     new["refreshed"] = datetime.datetime.now().isoformat(timespec="seconds")
@@ -778,6 +846,23 @@ def prep_toggle(plan, task_id, checked):
         for t in s["tasks"]:
             if t["id"] == task_id:
                 t["checked"] = bool(checked)
+    return plan
+
+
+def mise_toggle(plan, item_id, checked):
+    """Odhaczenie pozycji przygotowania składników (id „mise:<sesja|dzień>:<produkt>”)."""
+    done = [x for x in plan.get("mise_checked") or [] if x != item_id]
+    if checked:
+        done.append(str(item_id))
+    plan["mise_checked"] = done
+    for ses in (plan.get("prep") or {}).get("sessions", []):
+        for it in ses.get("mise", []):
+            if it["id"] == item_id:
+                it["checked"] = bool(checked)
+    for lst in list(((plan.get("prep") or {}).get("mise_day") or {}).values()) + list((plan.get("mise_days") or {}).values()):
+        for it in lst:
+            if it["id"] == item_id:
+                it["checked"] = bool(checked)
     return plan
 
 
@@ -827,8 +912,10 @@ def rebuild(plan):
     if plan.get("prep_mode") == "weekly":
         plan["schedule"] = []
         plan["prep"] = weekly_prep(plan, lib, prods)
+        plan.pop("mise_days", None)
     else:
         plan["schedule"] = schedule(plan, lib)
+        plan["mise_days"] = mise_days(plan, lib, prods)
         plan.pop("prep", None)
 
     old = {i["id"]: i for i in plan.get("shopping", {}).get("items", [])}
@@ -930,8 +1017,20 @@ def to_markdown(plan):
     o.append("Cele dzienne: " + " · ".join(f"{p['name']} **{plan['targets'][p['id']]['kcal']} kcal**" for p in P) + "\n")
     o.append("## Założenia\n")
     o += [f"- {a}" for a in plan["assumptions"] + plan["warnings"]]
+    def mise_md(items, title):
+        if not items:
+            return []
+        out = [f"\n**{title}**"]
+        for it in items:
+            out.append(f"- [{'x' if it.get('checked') else ' '}] {it['product']} – **{it['total_text']}**: " +
+                       "; ".join(f"{c['text']} {c['action']} ({', '.join(c['recipes'])})" for c in it["cuts"]))
+        return out
+
     for ses in (plan.get("prep") or {}).get("sessions", []):
         o.append(f"\n## Meal prep – {ses['label'].lower()} (ok. {ses['minutes']} min)\n")
+        o += mise_md(ses.get("mise"), "Najpierw: krojenie i przygotowanie składników")
+        if ses.get("mise"):
+            o.append("\n**Potem:**")
         for t in ses["tasks"]:
             o.append(f"- [{'x' if t.get('checked') else ' '}] **{t['name']}** ({t['equipment']}, ~{t['minutes']} min): "
                      f"{t['amount_text']}")
@@ -954,6 +1053,8 @@ def to_markdown(plan):
             o.append(f"| {s['time']} | {s['name']} | {m['name']} | " + " | ".join(cells) + " |")
         di = str(plan["days"].index(day))
         prep = plan.get("prep") or {}
+        o += mise_md((prep.get("mise_day") or plan.get("mise_days") or {}).get(di),
+                     "🔪 Najpierw przygotuj składniki na dziś")
         if prep.get("thaw", {}).get(di):
             o.append("\n🧊 **Wieczorem przenieś z zamrażarki do lodówki:** " + "; ".join(prep["thaw"][di]))
         for si, fr in sorted((prep.get("fresh") or {}).get(di, {}).items(), key=lambda x: int(x[0])):

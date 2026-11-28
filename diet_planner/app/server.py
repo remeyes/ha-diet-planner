@@ -308,6 +308,8 @@ class Handler(BaseHTTPRequestHandler):
         else:
             if body.get("op") == "prep_toggle":
                 plan = planner.prep_toggle(plan, body.get("id"), body.get("checked"))
+            elif body.get("op") == "mise_toggle":
+                plan = planner.mise_toggle(plan, body.get("id"), body.get("checked"))
             else:
                 plan = planner.shopping_op(plan, body.get("op"), body, self._user())
         return self._send(200, save_plan(plan))
@@ -358,6 +360,12 @@ class Handler(BaseHTTPRequestHandler):
             del rec["prep_notes"]  # stary przepis bez rozpisanych instrukcji – zostaje do przepisania przez AI
         if "serving" not in rec and prev.get("serving"):
             rec["serving"] = prev["serving"]
+        raw_mise = r.get("mise", prev.get("mise"))
+        if isinstance(raw_mise, str):
+            raw_mise = nutrition.parse_mise_text(raw_mise)
+        mise = nutrition.clean_mise(raw_mise, rec)
+        if mise is not None:
+            rec["mise"] = mise
         for k in ("source", "rating", "lang", "translated_from", "original_name"):
             if prev.get(k):
                 rec[k] = prev[k]

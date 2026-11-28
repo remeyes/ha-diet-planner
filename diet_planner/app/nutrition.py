@@ -204,6 +204,84 @@ def needs_prep_plan(recipe):
     return clean_prep_plan(recipe.get("prep_plan"), recipe) is None
 
 
+# --- Przygotowanie składników (krojenie na początku gotowania) ------------------------
+
+MISE_DEPTS = ("Warzywa i owoce", "Mięso i ryby")
+_MISE_SKIP = ("mrożon", "puszk", "szynka", "passata", "konserw", "suszon", "mielon", "wędzon", "pasta")
+_MISE_WASH = ("sałat", "rukol", "szpinak", "borówk", "maliny", "truskaw", "jagod", "rzeżuch", "kiełk")
+_MISE_PEEL_ONLY = ("mandaryn", "pomarańcz", "klementyn")
+_MISE_PEEL = ("banan", "kiwi", "cebul", "czosn", "marchew", "ziemniak", "batat", "imbir",
+              "pietruszk", "seler", "burak", "dyni", "awokado", "mango", "ananas")
+_MISE_CLEAN = ("pieczark", "grzyb", "boczniak")
+
+
+def clean_mise(raw, recipe):
+    """Normalizuje listę `mise` (składnik → czynność). None, gdy wejście nie jest listą."""
+    if not isinstance(raw, list):
+        return None
+    names = {i["product"] for i in recipe.get("ingredients", [])}
+    out, seen = [], set()
+    for x in raw:
+        if not isinstance(x, dict):
+            continue
+        p, a = x.get("product"), re.sub(r"\s+", " ", str(x.get("action") or "")).strip().rstrip(".")[:60]
+        if p in names and p not in seen and a:
+            seen.add(p)
+            out.append({"product": p, "action": a[0].lower() + a[1:]})
+    return out
+
+
+def _mise_guess(name, prod):
+    n = name.lower()
+    if prod.get("dept") not in MISE_DEPTS or any(w in n for w in _MISE_SKIP):
+        return None
+    if any(w in n for w in _MISE_WASH):
+        return "umyj"
+    if any(w in n for w in _MISE_PEEL_ONLY):
+        return "obierz"
+    if any(w in n for w in _MISE_PEEL):
+        return "obierz i pokrój"
+    if any(w in n for w in _MISE_CLEAN):
+        return "oczyść i pokrój"
+    if prod.get("dept") == "Mięso i ryby":
+        return "pokrój"
+    return "umyj i pokrój"
+
+
+def mise_of(recipe, prods):
+    """Co przygotować przed gotowaniem: {"items": [{product, action}], "auto"}. Bez pola od agenta –
+    zgadujemy po dziale produktu (warzywa, owoce, mięso i ryby; bez mrożonek i puszek)."""
+    m = clean_mise(recipe.get("mise"), recipe)
+    if m is not None:
+        return {"items": m, "auto": False}
+    items, seen = [], set()
+    for i in recipe.get("ingredients", []):
+        p = i["product"]
+        a = None if p in seen else _mise_guess(p, prods.get(p) or {})
+        if a:
+            seen.add(p)
+            items.append({"product": p, "action": a})
+    return {"items": items, "auto": True}
+
+
+def needs_mise(recipe):
+    return clean_mise(recipe.get("mise"), recipe) is None
+
+
+def mise_text(items):
+    """Lista `mise` jako tekst do edytora: „produkt: czynność” w linii."""
+    return "\n".join(f"{x['product']}: {x['action']}" for x in items or [])
+
+
+def parse_mise_text(text):
+    out = []
+    for line in str(text or "").splitlines():
+        if ":" in line:
+            p, a = line.split(":", 1)
+            out.append({"product": p.strip().lower(), "action": a.strip()})
+    return out
+
+
 def recipe_facts(recipe, prods=None):
     """Opis kaloryczności przepisu (porcja bazowa) – zapisywany w polu `nutrition` przepisu."""
     prods = prods or products_map()

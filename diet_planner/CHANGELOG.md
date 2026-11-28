@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.14.0
+- Krojenie na początku gotowania: każda sesja meal prep (niedziela, środa) i każdy dzień gotowania zaczyna się od jednej listy składników do przygotowania z łącznymi ilościami ze wszystkich dań (np. cebula 600 g – 450 g w kostkę, 150 g w piórka), z odhaczaniem. Sposób krojenia w nowym polu przepisu „Przygotowanie składników” – uzupełnia je zadanie AI w Ustawieniach → Instrukcje, porcjowanie i meal prep (do tego czasu ogólna reguła). Obecne plany: Opcje planu → Przelicz porcje.
+
 ## 1.13.1
 - Szybkie, czyste zatrzymanie dodatku (obsługa SIGTERM) – restart i aktualizacja nie czekają już 10 s na zabicie procesu.
 
