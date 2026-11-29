@@ -1,5 +1,5 @@
 name: Diet Planner
-version: "1.15.1"
+version: "1.16.0"
 slug: diet_planner
 url: https://github.com/remeyes/ha-diet-planner
 description: Jadłospis na tydzień, lista zakupów i profile żywieniowe dla domowników
@@ -24,6 +24,7 @@ options:
   openai_api_key: ""
   model: claude-opus-5-5
   import_model: claude-haiku-5-5
+  shopping_api_token: ""
 schema:
   api_key: password?
   google_api_key: password?
@@ -31,3 +32,4 @@ schema:
   openai_api_key: password?
   model: str
   import_model: str
+  shopping_api_token: password?

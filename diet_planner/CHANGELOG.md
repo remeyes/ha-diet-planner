@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.16.0
+- Lista zakupów dla innych dodatków (np. agregatorów zakupów): wewnętrzne API tylko do odczytu `http://4568a350-diet-planner:8099/api/v1/shopping` w sieci Supervisora (bieżący i przyszły tydzień, stabilny format v1) oraz zdarzenie HA `diet_planner_shopping_updated` po każdej zmianie listy. Opcjonalny token w konfiguracji (`shopping_api_token`). Reszta aplikacji nadal tylko przez panel HA.
+
 ## 1.15.1
 - Przenoszenie posiłków między dniami: przy posiłku przycisk „⇄ Inny dzień” – zamień danie z tym samym posiłkiem w innym dniu albo skopiuj je tam. Porcje, sumy dnia, harmonogram gotowania i lista zakupów przeliczają się same; zmienione dni wypadają z meal prepu „na zapas”.
 

@@ -5,6 +5,7 @@ Tylko dane – wygląd robi karta w HA. Bez `SUPERVISOR_TOKEN` (lokalnie) nic ni
 a te same dane widać pod `GET /api/ha`.
 """
 import datetime
+import hashlib
 import json
 import os
 import sys
@@ -28,8 +29,12 @@ ENTITIES = {
     "shopping": ("sensor.diet_planner_lista_zakupow", "Dieta – lista zakupów", "mdi:cart"),
 }
 
+EVENT = "diet_planner_shopping_updated"   # zdarzenie HA po każdej zmianie listy zakupów
+API_V1 = "/api/v1/shopping"               # wewnętrzne API dla innych dodatków (tylko odczyt)
+
 _timer = None
 _timer_lock = threading.Lock()
+_last_shopping = None                     # skrót ostatnio ogłoszonej listy (zdarzenie tylko po zmianie)
 
 
 # --- Budowanie danych ------------------------------------------------------------------
@@ -170,6 +175,58 @@ def build_shopping(date=None):
     return {"state": out["remaining"] if plan else NO_PLAN, **out}
 
 
+# --- Wewnętrzne API dla innych dodatków (kontrakt v1, tylko odczyt) -------------------
+
+def _v1_item(i):
+    amount = i.get("amount")
+    num = isinstance(amount, (int, float)) and not isinstance(amount, bool) and not i.get("custom")
+    extra = i.get("extra_text")
+    return {"id": str(i["id"]), "name": i["name"],
+            "amount_text": f"dokup {extra}" if extra else i.get("amount_text", ""),
+            "quantity": float(i["extra"] if extra and isinstance(i.get("extra"), (int, float)) else amount) if num else None,
+            "unit": "g" if num else None,
+            "category": i.get("dept", "Inne"), "checked": bool(i.get("checked")), "custom": bool(i.get("custom")),
+            "checked_at": i.get("checked_at"), "checked_by": i.get("checked_by")}
+
+
+def _v1_list(plan, current):
+    items = [_v1_item(i) for i in plan.get("shopping", {}).get("items", [])]
+    return {"id": plan["week"], "name": f"Dieta – tydzień {plan['week']}", "current": current,
+            "start": plan.get("start"), "end": plan.get("end"),
+            "total": len(items), "remaining": sum(not i["checked"] for i in items), "items": items}
+
+
+def _mtime(week):
+    try:
+        return storage.plan_path(week).stat().st_mtime
+    except OSError:
+        return None
+
+
+def build_shopping_v1(date=None, week=None):
+    """Stabilny format listy zakupów dla agregatorów. `week` – tylko ten tydzień (None, gdy brak planu)."""
+    date = date or datetime.date.today()
+    cur = planner.current_week(date)
+    weeks = [week] if week else [cur, planner.current_week(date + datetime.timedelta(days=7))]
+    lists, stamps = [], []
+    for w in weeks:
+        plan = _load(w)
+        if plan:
+            lists.append(_v1_list(plan, w == cur))
+            stamps.append(_mtime(w))
+    if week and not lists:
+        return None
+    stamps = [t for t in stamps if t]
+    updated = datetime.datetime.fromtimestamp(max(stamps)).astimezone().isoformat(timespec="seconds") if stamps else None
+    return {"source": "diet_planner", "version": 1, "updated_at": updated, "lists": lists}
+
+
+def shopping_digest(data):
+    """Skrót samej treści list (bez `updated_at`) – zmienia się tylko, gdy zmieniła się lista."""
+    raw = json.dumps(data["lists"], ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def build_all(now=None):
     now = now or datetime.datetime.now()
     return {"today": build_today(now.date()), "next_meal": build_next_meal(now), "shopping": build_shopping(now.date())}
@@ -208,7 +265,31 @@ def push():
             sent += 1
         except Exception as e:  # noqa: BLE001
             sys.stderr.write(f"[diet-planner] encje HA: nie udało się wysłać {entity}: {e}\n")
+    announce()
     return sent
+
+
+def announce():
+    """Zdarzenie `diet_planner_shopping_updated`, gdy lista zakupów zmieniła się od ostatniego ogłoszenia
+    (także pierwszy raz po starcie). Zwraca True, gdy wysłano."""
+    global _last_shopping
+    if not _token():
+        return False
+    try:
+        data = build_shopping_v1()
+        digest = shopping_digest(data)
+        if digest == _last_shopping:
+            return False
+        cur = next((x for x in data["lists"] if x["current"]), None)
+        _request("POST", f"/events/{EVENT}",
+                 {"week": cur["id"] if cur else None, "total": cur["total"] if cur else 0,
+                  "remaining": cur["remaining"] if cur else 0, "weeks": [x["id"] for x in data["lists"]],
+                  "updated_at": data["updated_at"], "url": API_V1})
+        _last_shopping = digest
+        return True
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write(f"[diet-planner] encje HA: nie udało się wysłać zdarzenia {EVENT}: {e}\n")
+        return False
 
 
 def notify():

@@ -144,3 +144,44 @@ recorder:
     entity_globs:
       - sensor.diet_planner_*
 ```
+
+## Lista zakupów dla innych dodatków
+
+Dodatki, które zbierają zakupy z wielu źródeł (agregatory list zakupów), mogą pobierać listę z Diet Plannera przez wewnętrzne API – **tylko do odczytu**, dostępne wyłącznie w wewnętrznej sieci Home Assistant (nie z sieci domowej ani z internetu). Reszta aplikacji nadal działa tylko przez panel HA.
+
+**Adres:** `http://4568a350-diet-planner:8099/api/v1/shopping` (bieżący i przyszły tydzień) albo `…/api/v1/shopping?week=2026-W49` (jeden tydzień, `404` gdy brak planu).
+
+```bash
+curl -s http://4568a350-diet-planner:8099/api/v1/shopping
+```
+
+Odpowiedź (format `version: 1` – nowe pola mogą dochodzić, istniejące się nie zmienią):
+
+```json
+{
+  "source": "diet_planner", "version": 1, "updated_at": "2026-11-29T12:00:00+01:00",
+  "lists": [{
+    "id": "2026-W49", "name": "Dieta – tydzień 2026-W49", "current": true,
+    "start": "2026-11-30", "end": "2026-12-06", "total": 42, "remaining": 30,
+    "items": [{
+      "id": "chleb żytni razowy", "name": "chleb żytni razowy", "amount_text": "635 g",
+      "quantity": 635.0, "unit": "g", "category": "Pieczywo i produkty zbożowe",
+      "checked": false, "custom": false, "checked_at": null, "checked_by": null
+    }]
+  }]
+}
+```
+
+- `amount_text` – ilość do wyświetlenia (np. `2 szt.`, `dokup 200 g`); `quantity` + `unit` – ta sama ilość w gramach do sumowania (dla pozycji dopisanych ręcznie `null`).
+- `checked` – kupione (odhaczone w panelu); `custom` – pozycja dopisana ręcznie.
+- `id` pozycji jest stały w obrębie tygodnia.
+
+**Token (opcjonalnie):** w **Konfiguracji** dodatku wpisz `shopping_api_token`. Wtedy żądania z innych dodatków muszą mieć nagłówek `Authorization: Bearer <token>` (inaczej `401`).
+
+**Zdarzenie po zmianie:** po każdej zmianie listy (odhaczenie, dopisanie, nowy plan) dodatek wysyła w HA zdarzenie `diet_planner_shopping_updated` z danymi `week`, `total`, `remaining`, `weeks`, `updated_at`, `url`. Wysyłane jest też raz po starcie dodatku. Agregator może na nie reagować zamiast odpytywać API, np. w automatyzacji:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: diet_planner_shopping_updated
+```

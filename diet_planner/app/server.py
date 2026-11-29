@@ -5,6 +5,8 @@ W dodatku HA:    DATA_DIR=/config python3 app/server.py --addon
 """
 import argparse
 import errno
+import hmac
+import ipaddress
 import json
 import mimetypes
 import re
@@ -34,6 +36,8 @@ import translate_job  # noqa: E402
 
 STATIC = APP / "static"
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
+HASSIO_NET = ipaddress.ip_network("172.30.32.0/23")   # wewnętrzna sieć Supervisora (inne dodatki)
+PUBLIC_API = "/api/v1/"                               # jedyne ścieżki dostępne dla innych dodatków
 ADDON = False
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -117,11 +121,22 @@ class Handler(BaseHTTPRequestHandler):
                 return v[:60]
         return None
 
-    def _allowed(self):
-        if ADDON and self.client_address[0] not in INGRESS_IPS:
-            self._send(403, {"error": "Dostęp tylko przez Home Assistant"})
-            return False
-        return True
+    def _allowed(self, method="GET"):
+        ip = self.client_address[0]
+        if not ADDON or ip in INGRESS_IPS:
+            return True
+        if self._path().startswith(PUBLIC_API) and _in_hassio(ip):
+            if method != "GET":
+                self._send(405, {"error": "API tylko do odczytu"}, extra={"Allow": "GET"})
+                return False
+            token = str(ai._options().get("shopping_api_token") or "")
+            given = self.headers.get("Authorization", "")
+            if token and not hmac.compare_digest(given.encode("utf-8"), f"Bearer {token}".encode("utf-8")):
+                self._send(401, {"error": "Nieprawidłowy token"}, extra={"WWW-Authenticate": "Bearer"})
+                return False
+            return True
+        self._send(403, {"error": "Dostęp tylko przez Home Assistant"})
+        return False
 
     def _path(self):
         return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
@@ -142,6 +157,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"items": recipe_agent.inbox()})
             if p == "/api/ha":
                 return self._send(200, ha_entities.build_all())
+            if p == ha_entities.API_V1:
+                week = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("week") or [None])[0]
+                if week and not storage.WEEK_RE.match(week):
+                    return self._send(400, {"error": "Nieprawidłowy tydzień (RRRR-Wtt)"})
+                data = ha_entities.build_shopping_v1(week=week)
+                if data is None:
+                    return self._send(404, {"error": "Brak planu na ten tydzień"})
+                return self._send(200, data)
             if p == "/api/ai":
                 return self._send(200, ai_info())
             if p == "/api/instructions":
@@ -178,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST ---
     def do_POST(self):
-        if not self._allowed():
+        if not self._allowed("POST"):
             return
         p = self._path()
         try:
@@ -427,6 +450,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[diet-planner] " + fmt % args + "\n")
+
+
+def _in_hassio(ip):
+    try:
+        return ipaddress.ip_address(ip) in HASSIO_NET
+    except ValueError:
+        return False
 
 
 def _limit(body):
