@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.15.1
+- Przenoszenie posiłków między dniami: przy posiłku przycisk „⇄ Inny dzień” – zamień danie z tym samym posiłkiem w innym dniu albo skopiuj je tam. Porcje, sumy dnia, harmonogram gotowania i lista zakupów przeliczają się same; zmienione dni wypadają z meal prepu „na zapas”.
+
 ## 1.15.0
 - Jak pokroić: przy każdym składniku widać rodzaj i rozmiar cięcia (np. kostka 1 cm, cienkie paski, starte na grubych oczkach) – na liście „Najpierw przygotuj składniki”, w zakładce Porcja, na górze zakładki Gotowanie („✂️ Jak pokroić”) i w widoku przepisu. Od razu odczytane z kroków przepisów; dokładny rozmiar dla wszystkich uzupełnia zadanie AI w Ustawieniach → Instrukcje, porcjowanie i meal prep. Plany przeliczają listę same po zmianie przepisów (dania i porcje bez zmian).
 
