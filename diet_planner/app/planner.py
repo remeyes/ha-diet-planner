@@ -739,6 +739,7 @@ def _mise_checks(item, done):
     """Stan odhaczenia pozycji i jej cięć. Id pozycji w `done` (także z wersji bez subtasków) = wszystkie cięcia."""
     whole = item["id"] in done
     for c in item["cuts"]:
+        c.setdefault("id", f"{item['id']}#{c.get('cut') or c.get('action')}")  # plan sprzed subtasków
         c["checked"] = whole or c["id"] in done
     item["checked"] = all(c["checked"] for c in item["cuts"])
 
@@ -862,10 +863,13 @@ def prep_toggle(plan, task_id, checked):
     return plan
 
 
+MISE_FORMAT = 2  # podbij przy zmianie budowy listy krojenia (2 = subtaski cięć z id) – plany przeliczą się same
+
+
 def mise_sig(plan, lib):
-    """Podpis danych, z których liczona jest lista krojenia (mise + kroki przepisów z planu)."""
+    """Podpis danych, z których liczona jest lista krojenia (format listy + mise i kroki przepisów z planu)."""
     rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"]})
-    data = [(rid, lib.get(rid, {}).get("mise"), lib.get(rid, {}).get("steps")) for rid in rids]
+    data = [MISE_FORMAT] + [(rid, lib.get(rid, {}).get("mise"), lib.get(rid, {}).get("steps")) for rid in rids]
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 

@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.18.2
+- Poprawka: odhaczanie w liście krojenia kończyło się błędem „'id'” w planach przeliczonych przed 1.18 (cięcia bez identyfikatorów). Takie plany przeliczają się teraz same przy starcie i otwarciu – dania, porcje i odhaczenia bez zmian.
+
 ## 1.18.1
 - Poprawka: opisy opcji w konfiguracji dodatku (tłumaczenia PL/EN) znów się wczytują – błąd składni YAML z 1.16.0 sprawiał, że HA pokazywał techniczne nazwy opcji bez opisów. Budowanie dodatku sprawdza teraz poprawność plików YAML.
 
