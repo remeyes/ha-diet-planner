@@ -94,8 +94,9 @@ def instructions(recipe):
 
 
 def needs_rewrite(recipe):
-    """Przepis ma jeszcze stary, skrótowy opis (bez rozpisanych kroków)."""
-    return not isinstance(recipe.get("steps"), list) or "prep_notes" not in recipe
+    """Przepis ma jeszcze stary opis: bez rozpisanych kroków albo bez listy przypraw z ilościami
+    (wtedy kroki mówią ogólnie „dopraw” i nie nazywają składników – przepisujemy je od nowa)."""
+    return not isinstance(recipe.get("steps"), list) or "prep_notes" not in recipe or "seasonings" not in recipe
 
 
 SERVING_MODES = ("shared", "pieces", "individual")
@@ -158,25 +159,52 @@ def _int(v, lo, hi, default):
         return default
 
 
+def _share(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v / 100 if 1 < v <= 100 else v if 0 < v <= 1 else None
+
+
 def clean_prep_plan(raw, recipe):
-    """Normalizuje rozbicie przepisu na etapy meal prepu (z modelu albo edytora). None, gdy nic sensownego."""
+    """Normalizuje rozbicie przepisu na etapy meal prepu (z modelu albo edytora). None, gdy nic sensownego.
+    Składnik może być w kilku etapach – wtedy `shares` mówi, jaka część ilości idzie do którego etapu
+    (z modelu albo po równo). Każdy etap dostaje `shares` dla wszystkich swoich produktów (suma po etapach = 1)."""
     if not isinstance(raw, dict):
         return None
     names = {i["product"] for i in recipe.get("ingredients", [])}
-    used, comps = set(), []
+    comps = []
     for c in raw.get("components") or []:
         prods = []
         for p in c.get("products") or []:
-            if p in names and p not in used and p not in prods:
+            if p in names and p not in prods:
                 prods.append(p)
         steps = text_list(c.get("steps"), 12)
         if not prods or not steps:
             continue
-        used.update(prods)
+        rs = c.get("shares") or {}
+        if isinstance(rs, list):
+            rs = {x.get("product"): x.get("share") for x in rs if isinstance(x, dict)}
         comps.append({"name": str(c.get("name") or prods[0]).strip()[:60], "products": prods, "steps": steps,
                       "minutes": _int(c.get("minutes"), 1, 240, 15),
                       "equipment": c.get("equipment") if c.get("equipment") in EQUIPMENT else "bez obróbki",
-                      "fridge_days": _int(c.get("fridge_days"), 1, 5, 3), "freezes": bool(c.get("freezes"))})
+                      "fridge_days": _int(c.get("fridge_days"), 1, 5, 3), "freezes": bool(c.get("freezes")),
+                      "shares": {p: _share(rs.get(p)) for p in prods}})
+    for p in {p for c in comps for p in c["products"]}:
+        own = [c for c in comps if p in c["products"]]
+        given = [c["shares"][p] for c in own if c["shares"][p] is not None]
+        if len(own) == 1 or not given or sum(given) <= 0:
+            for c in own:
+                c["shares"][p] = round(1 / len(own), 4)
+            continue
+        rest = [c for c in own if c["shares"][p] is None]
+        left = max(0.0, 1 - sum(given))
+        for c in rest:
+            c["shares"][p] = left / len(rest)
+        tot = sum(c["shares"][p] for c in own) or 1
+        for c in own:
+            c["shares"][p] = round(c["shares"][p] / tot, 4)
     od = raw.get("on_day") or {}
     on_day = {"minutes": _int(od.get("minutes"), 0, 120, 10), "steps": text_list(od.get("steps"), 12)}
     if not comps and not on_day["steps"]:
@@ -195,7 +223,7 @@ def prep_plan_of(recipe):
     if recipe.get("meal_prep"):
         return {"components": [{"name": recipe.get("name", "Danie")[:60], "products": prods, "steps": steps,
                                  "minutes": int(recipe.get("time") or 30), "equipment": "garnek",
-                                 "fridge_days": 2, "freezes": False}],
+                                 "fridge_days": 2, "freezes": False, "shares": {p: 1 for p in prods}}],
                 "on_day": {"minutes": 5, "steps": ["Odgrzej porcję i podawaj."]}, "auto": True}
     return {"components": [], "on_day": {"minutes": int(recipe.get("time") or 15), "steps": steps}, "auto": True}
 
@@ -363,6 +391,160 @@ def needs_mise(recipe):
     """Brak pola od agenta albo stare pole bez rodzaju cięcia."""
     m = clean_mise(recipe.get("mise"), recipe)
     return m is None or any("cut" not in x for x in m)
+
+
+# --- Przyprawy z ilościami (nie liczą się do kcal ani zakupów) ---------------------------
+
+# jednostka: (1, 2–4, 5+, ułamek)
+SEASON_UNITS = {
+    "łyżeczka": ("łyżeczka", "łyżeczki", "łyżeczek", "łyżeczki"),
+    "łyżka": ("łyżka", "łyżki", "łyżek", "łyżki"),
+    "szczypta": ("szczypta", "szczypty", "szczypt", "szczypty"),
+    "ząbek": ("ząbek", "ząbki", "ząbków", "ząbka"),
+    "gałązka": ("gałązka", "gałązki", "gałązek", "gałązki"),
+    "liść": ("liść", "liście", "liści", "liścia"),
+    "garść": ("garść", "garście", "garści", "garści"),
+    "ml": ("ml",) * 4,
+    "g": ("g",) * 4,
+}
+_UNIT_ALIAS = {"łyżeczki": "łyżeczka", "lyzeczka": "łyżeczka", "łyżki": "łyżka", "lyzka": "łyżka", "szczypty": "szczypta",
+               "ząbki": "ząbek", "gałązki": "gałązka", "liście": "liść", "listek": "liść", "garści": "garść"}
+
+
+def clean_seasonings(raw):
+    """Normalizuje listę przypraw [{name, amount, unit}] na jedną porcję. None, gdy wejście nie jest listą."""
+    if not isinstance(raw, list):
+        return None
+    out, seen = [], set()
+    for x in raw:
+        if not isinstance(x, dict):
+            continue
+        name = _clean_text(x.get("name"), 50)
+        unit = str(x.get("unit") or "").strip().lower()
+        unit = _UNIT_ALIAS.get(unit, unit)
+        try:
+            amount = round(float(x.get("amount")), 3)
+        except (TypeError, ValueError):
+            continue
+        if name and unit in SEASON_UNITS and amount > 0 and name not in seen:
+            seen.add(name)
+            out.append({"name": name, "amount": amount, "unit": unit})
+    return out
+
+
+def _plural(n, forms):
+    if n != int(n):
+        return forms[3]
+    n = int(n)
+    if n == 1:
+        return forms[0]
+    return forms[1] if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else forms[2]
+
+
+def _half(x):
+    """Liczba do ½: 0,5 → „½”, 1,5 → „1½”, 2 → „2”."""
+    x = max(0.5, round(x * 2) / 2)
+    whole = int(x)
+    return (str(whole) if whole else "") + ("½" if x != whole else "")
+
+
+def seasoning_text(amount, unit):
+    """Ilość przyprawy po przeliczeniu na porcje, w kuchennych miarach: 3 łyżeczki → 1 łyżka, 8 szczypt → łyżeczka."""
+    if unit == "szczypta" and amount >= 4:
+        amount, unit = amount / 8, "łyżeczka"
+    if unit == "łyżeczka" and amount >= 3:
+        amount, unit = amount / 3, "łyżka"
+    if unit in ("ml", "g"):
+        return f"{max(1, round(amount))} {unit}"
+    if unit in ("szczypta", "ząbek", "gałązka", "liść", "garść"):
+        n = max(1, round(amount))
+        return f"{n} {_plural(n, SEASON_UNITS[unit])}"
+    x = max(0.5, round(amount * 2) / 2)
+    if x == 0.5:
+        return f"pół {SEASON_UNITS[unit][3]}"
+    return f"{_half(x)} {_plural(x, SEASON_UNITS[unit])}"
+
+
+def portions_factor(recipe, amounts):
+    """Ile porcji bazowych przepisu jest w `amounts` ({produkt: g}) – do przeliczenia przypraw."""
+    base = ingredients_map(recipe)
+    tot = sum(base.values())
+    return sum(float(amounts.get(k, 0)) for k in base) / tot if tot else 1
+
+
+# --- Składniki wymienione w krokach (do podpowiedzi „ile i który” przy każdym kroku) -------------
+
+def _word_stems(name):
+    return [w[:max(4, len(w) - 2)] if len(w) > 4 else w
+            for w in re.split(r"[\s/(),.]+", re.sub(r"\(.*?\)", " ", name.lower())) if len(w) >= 3]
+
+
+_ADJ_END = re.compile(r"(?:n[yaei]|n[yi]e|w[yae]|sk[ia]|skie|ck[ia]|ckie|ł[yae]|dk[ai]|kie|ż[yae]|od[yae])$")
+
+
+def _alt_stems(name):
+    """Dalsze słowa nazwy, które same wskazują produkt („kasza jęczmienna pęczak” → „pęczak”) – bez przymiotników."""
+    words = [w for w in re.split(r"[\s/(),.]+", re.sub(r"\(.*?\)", " ", name.lower())) if w][1:]
+    words = [w for w in words if len(w) >= 4]
+    return [w[:max(4, len(w) - 2)] if len(w) > 4 else w for w in words if not _ADJ_END.search(w)]
+
+
+_SPICY = re.compile(r"dopraw|przypraw|posyp|szczypt|zamarynuj|natrzyj")
+
+
+def step_refs(steps, products, seasonings=()):
+    """Składniki wymienione w krokach – do podpowiedzi „który i ile” przy każdym kroku.
+    Zwraca {"steps": [[{"name", "kind", "first"}]], "other": [produkty bez wzmianki w krokach]}.
+    `kind` = "product" albo "seasoning"; `first` = numer kroku (od 0), w którym składnik pojawił się pierwszy raz
+    (przy kolejnej wzmiance to „ta sama cebula z kroku 1”).
+    Gdy kilka nazw ma ten sam rdzeń (cebula / cebula czerwona, papryka czerwona / papryka wędzona), wygrywa ta,
+    której więcej słów pasuje; przy remisie przyprawa w zdaniu o doprawianiu (produkt w pozostałych), potem krótsza
+    nazwa, potem ta, której jeszcze nie było."""
+    cands = [(p, "product", _word_stems(p)) for p in dict.fromkeys(products)]
+    cands += [(s, "seasoning", _word_stems(s)) for s in dict.fromkeys(seasonings) if s not in products]
+    cands = [c for c in cands if c[2]]
+    first, out = {}, []
+    for i, step in enumerate(steps):
+        low = step.lower()
+        spicy = bool(_SPICY.search(low))
+        groups = {}
+        for name, kind, st in cands:
+            m = None
+            for key in [st[0]] + _alt_stems(name):
+                m = re.search(r"(?<![\wąćęłńóśźż])" + re.escape(key), low)
+                if m:
+                    break
+            if m:
+                score = sum(1 for w in st[1:] if re.search(r"(?<![\wąćęłńóśźż])" + re.escape(w), low))
+                groups.setdefault(key, []).append((-score, (kind == "seasoning") != spicy, len(st), name in first,
+                                                      m.start(), name, kind))
+        refs = sorted(min(g)[4:] for g in groups.values())
+        for _, name, _ in refs:
+            first.setdefault(name, i)
+        out.append([{"name": n, "kind": k, "first": first[n]} for _, n, k in refs])
+    return {"steps": out, "other": [p for p in dict.fromkeys(products) if p not in first]}
+
+
+def seasonings_of(recipe):
+    return clean_seasonings(recipe.get("seasonings")) or []
+
+
+def split_seasonings(recipe, pp):
+    """Przyprawy przepisu rozdzielone na etapy meal prepu: ({nazwa etapu: [przyprawy]}, [przyprawy na świeżo]).
+    Przyprawa idzie do etapu, którego kroki ją wymieniają; bez wzmianki – do pierwszego etapu (albo na świeżo)."""
+    seas = seasonings_of(recipe)
+    names = [x["name"] for x in seas]
+    where = {}
+    for key, steps in [(c["name"], c["steps"]) for c in pp["components"]] + [(None, pp["on_day"]["steps"])]:
+        for refs in step_refs(steps, [], names)["steps"]:
+            for x in refs:
+                where.setdefault(x["name"], key)
+    default = pp["components"][0]["name"] if pp["components"] else None
+    comps, fresh = {}, []
+    for x in seas:
+        k = where.get(x["name"], default)
+        (fresh if k is None else comps.setdefault(k, [])).append(x)
+    return comps, fresh
 
 
 def mise_text(items):

@@ -86,10 +86,12 @@ function recipeExcluded(r) {
   const ex = S.data.exclusions, P = prodMap();
   return r.ingredients.some(i => ((P[i.product] || {}).tags || []).some(t => ex.tags.includes(t)) || ex.words.some(w => i.product.toLowerCase().includes(w)));
 }
-function amountText(prod, g) {
-  if (!prod) return `${g} g`;
+function amountText(prod, g) {  // jak amount_text w nutrition.py: pełne gramy, od 1000 – kg / l
+  prod = prod || {};
   if (prod.piece) return `${Math.round(g / prod.piece)} ${prod.piece_name || "szt."}`;
-  return `${g} ${prod.unit || "g"}`;
+  const unit = prod.unit || "g";
+  if (g >= 1000) return `${String(+(g / 1000).toFixed(2)).replace(".", ",")} ${unit === "ml" ? "l" : "kg"}`;
+  return `${Math.round(g)} ${unit}`;
 }
 
 /* ---------- Nazwy i źródła ---------- */
@@ -378,10 +380,10 @@ function mealBody(p, day, m, si, key, r, prep) {
     const fr = prep?.fresh?.[String(S.day)]?.[String(m.slot)];
     const freshBox = fr && (fr.from_fridge.length || fr.from_freezer.length) ? `<div class="freshbox"><b>⚡ Dziś na świeżo · ok. ${fr.minutes} min</b>
       <p class="sub">Z lodówki: ${esc([...fr.from_fridge, ...fr.from_freezer].join(", "))}${fr.from_freezer.length ? " (rozmrożone)" : ""}</p>
-      <ol>${fr.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>` : "";
+      <ol>${stepsWithChips(fr.steps, fr.step_items)}</ol>${seasList(fr.seasonings)}</div>` : "";
     const inMise = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))));
     const miseNote = cutBox(r, inMise ? `Krojenie robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} (lista „Najpierw przygotuj składniki”) – sprawdź przed wrzuceniem.` : "");
-    inner = `<div class="cookmode">${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}</div><p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
+    inner = `<div class="cookmode">${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0, Object.fromEntries(r.ingredients.map(i => [i.product, totOf(i.product)])))}</div><p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
   } else {
     inner = `<div class="tscroll"><table class="ing"><thead><tr><th></th>${p.persons.map(pe => `<th>${esc(pe.name)}</th>`).join("")}</tr></thead><tbody>
       ${[["kcal", 0, ""], ["Białko", 1, " g"], ["Węglowodany", 2, " g"], ["Tłuszcze", 3, " g"]].map(([l, ix, u]) =>
@@ -409,23 +411,71 @@ function planMenu() {
 }
 
 const EQUIP_ICON = { piekarnik: "🔥", garnek: "🍲", patelnia: "🍳", blender: "🌀", "bez obróbki": "🔪" };
-function taskShort(x) {
-  const P = prodMap(), items = Object.entries(x.amounts || {});
-  const txt = items.slice(0, 2).map(([k, g]) => `${k} ${amountText(P[k], g)}`).join(", ");
-  return txt + (items.length > 2 ? ` +${items.length - 2}` : "");
+function taskShort(x) {  // wszystkie składniki – bez ukrywania („+1”)
+  const P = prodMap();
+  return Object.entries(x.amounts || {}).map(([k, g]) => `${k} ${amountText(P[k], g)}`).join(", ");
+}
+/* ---------- Składniki przy krokach: który, ile, jak pokrojony, z której miski ---------- */
+function stepChip(c) {
+  const extra = [c.cut && `✂️ ${c.cut}`, c.bowl && `miska „${niceName(c.bowl)}”`, c.again && `z kroku ${c.again}`].filter(Boolean);
+  return `<span class="schip ${c.seasoning ? "seas" : ""}">${c.seasoning ? "🧂 " : ""}<b>${esc(c.name)}</b> ${esc(c.text)}${extra.length ? `<small> · ${esc(extra.join(" · "))}</small>` : ""}</span>`;
+}
+function stepChips(list) { return list?.length ? `<span class="schips">${list.map(stepChip).join("")}</span>` : ""; }
+function stepsWithChips(steps, si, liAttrs = () => "") {  // si = {steps: [[chip]], other: [chip]} z planu
+  return `${si?.other?.length ? `<p class="sub prepalso">Przygotuj też: ${stepChips(si.other)}</p>` : ""}
+    ${steps.map((st, i) => `<li ${liAttrs(i)}>${esc(st)}${stepChips(si?.steps?.[i])}</li>`).join("")}`;
+}
+function seasList(list) {
+  return list?.length ? `<p class="sub seaslist">🧂 Przyprawy: ${list.map(x => `<b>${esc(x.name)}</b> ${esc(x.text)}`).join(" · ")}</p>` : "";
+}
+const SEAS_FORMS = { łyżeczka: ["łyżeczka", "łyżeczki", "łyżeczek", "łyżeczki"], łyżka: ["łyżka", "łyżki", "łyżek", "łyżki"],
+  szczypta: ["szczypta", "szczypty", "szczypt", "szczypty"], ząbek: ["ząbek", "ząbki", "ząbków", "ząbka"],
+  gałązka: ["gałązka", "gałązki", "gałązek", "gałązki"], liść: ["liść", "liście", "liści", "liścia"],
+  garść: ["garść", "garście", "garści", "garści"] };
+function seasText(amount, unit) {  // jak seasoning_text w nutrition.py
+  if (unit === "szczypta" && amount >= 4) { amount /= 8; unit = "łyżeczka"; }
+  if (unit === "łyżeczka" && amount >= 3) { amount /= 3; unit = "łyżka"; }
+  const F = SEAS_FORMS[unit];
+  if (!F) return `${Math.max(1, Math.round(amount))} ${unit}`;
+  const form = n => n !== Math.floor(n) ? F[3] : n === 1 ? F[0] : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? F[1] : F[2];
+  if (["szczypta", "ząbek", "gałązka", "liść", "garść"].includes(unit)) { const n = Math.max(1, Math.round(amount)); return `${n} ${form(n)}`; }
+  const x = Math.max(0.5, Math.round(amount * 2) / 2);
+  if (x === 0.5) return `pół ${F[3]}`;
+  return `${Math.floor(x) || ""}${x % 1 ? "½" : ""} ${form(x)}`;
+}
+function recipeStepItems(r, amounts) {  // chipy dla przepisu z ilościami `amounts` ({produkt: g}) – w widoku posiłku i przepisu
+  const refs = r.step_refs; if (!refs) return null;
+  const P = prodMap(), base = recipeIngr(r);
+  const baseSum = Object.values(base).reduce((a, b) => a + b, 0) || 1;
+  const factor = Object.keys(base).reduce((a, k) => a + (amounts[k] || 0), 0) / baseSum;
+  const seas = Object.fromEntries((r.seasonings || []).map(x => [x.name, x]));
+  const lists = S.plan ? miseLists(S.plan).flat() : [];
+  const chip = (x, i) => {
+    const n = typeof x === "string" ? x : x.name, s = seas[n];
+    if (s) return { name: n, text: seasText(s.amount * factor, s.unit), seasoning: true };
+    const cut = cutOf(r, n)?.cut || "";
+    const item = lists.find(it => it.product === n && it.cuts.some(c => c.recipes.includes(r.name)));
+    const many = item && new Set(item.cuts.flatMap(c => c.recipes)).size > 1;
+    const again = typeof x === "object" && x.first !== i ? x.first + 1 : null;
+    return { name: n, text: amountText(P[n], amounts[n] || 0), cut, bowl: many ? r.name : "", again };
+  };
+  return { steps: refs.steps.map((st, i) => st.map(x => chip(x, i))), other: refs.other.map(x => chip(x)),
+    seasonings: (r.seasonings || []).map(x => ({ name: x.name, text: seasText(x.amount * factor, x.unit) })) };
 }
 function taskRow(x) {
   return `<div class="trow ${x.checked ? "done" : ""}">
     <button class="checkzone" data-act="preptoggle" data-id="${esc(x.id)}" aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${checkBox(x.checked)}</button>
     <details><summary><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
       <small class="ta">${esc(taskShort(x))}</small></summary>
-      <ol>${x.steps.map(st => `<li>${esc(st)}</li>`).join("")}</ol>
+      <ol>${stepsWithChips(x.steps, x.step_items)}</ol>${seasList(x.seasonings)}
       <p class="sub">${esc(x.amount_text)}${x.recipes.length ? ` · do: ${esc(x.recipes.map(niceName).join(", "))}` : ""}</p></details></div>`;
 }
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function cutLine(c, x, multi) {
   return `${c.cut ? `<b class="cut">✂️ ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${multi ? ` · <b>${esc(c.text)}</b>` : ""}${cutSrc(c.source)}
-    ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small>`;
+    ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} ${c.split?.length > 1
+      ? `<div class="misesplit">🥣 Odłóż do osobnych misek: ${c.split.map(x => `<span><b>${esc(niceName(x.recipe))}</b> ${esc(x.text)}</span>`).join("")}</div>`
+      : `<small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small>`}`;
 }
 function checkBox(on, part = false) {
   return `<span class="check ${on ? "on" : part ? "part" : ""}" aria-hidden="true">${part && !on ? "<i></i>" : CHECK}</span>`;
@@ -976,15 +1026,17 @@ function stepsOf(r) {
   return t.split(/(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ0-9])/).map(x => x.trim()).filter(Boolean);
 }
 const doneSteps = new Set();  // przekreślone kroki – tylko w tej karcie przeglądarki
-function instructionsHtml(r, key, cookDays = 0) {
+function instructionsHtml(r, key, cookDays = 0, amounts = null) {
   const prep = textList(r.prep_notes), steps = stepsOf(r), storage = r.meal_prep ? String(r.storage || "").trim() : "";
   const k = key || r.id || r.name;
+  const si = r.ingredients ? recipeStepItems(r, amounts || recipeIngr(r)) : null;
   return `<div class="instr">
     ${prep.length || cookDays > 1 ? `<div class="before"><b>🔥 Przed gotowaniem</b><ul>
-      ${cookDays > 1 ? `<li>Gotujesz na zapas – ilości z kolumny „Ugotuj na ${cookDays} dni”.</li>` : ""}
+      ${cookDays > 1 ? `<li>Gotujesz na zapas na ${cookDays} dni – ilości przy krokach są już na całość.</li>` : ""}
       ${prep.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-    ${steps.length ? `<b class="ih">Przygotowanie</b><ol class="stepl">${steps.map((x, i) => { const id = `${k}#${i}`;
-      return `<li class="${doneSteps.has(id) ? "done" : ""}" data-act="step" data-s="${esc(id)}" title="Kliknij, aby odhaczyć">${esc(x)}</li>`; }).join("")}</ol>` : ""}
+    ${seasList(si?.seasonings)}
+    ${steps.length ? `<b class="ih">Przygotowanie${amounts ? "" : " <small class=\"sub\">(ilości na 1 porcję bazową)</small>"}</b><ol class="stepl">${stepsWithChips(steps, si, i => { const id = `${k}#${i}`;
+      return `class="${doneSteps.has(id) ? "done" : ""}" data-act="step" data-s="${esc(id)}" title="Kliknij, aby odhaczyć"`; })}</ol>` : ""}
     ${storage ? `<div class="storage"><b>🧊 Przechowywanie i odgrzewanie</b><p>${esc(storage)}</p></div>` : ""}
     ${!Array.isArray(r.steps) || !("prep_notes" in r) ? `<p class="sub old">Opis w starym, skrótowym formacie – rozpiszesz go w Ustawieniach → Instrukcje, porcjowanie i meal prep.</p>` : ""}
   </div>`;

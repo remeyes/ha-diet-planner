@@ -409,7 +409,7 @@ ul.portion li:last-child { border-bottom: 0; }
 .trow summary::-webkit-details-marker { display: none; }
 .trow .tn { font-weight: 600; }
 .trow .tm { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.trow .ta { grid-column: 1 / -1; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .ta { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
 .trow ol { margin: 8px 0 4px; padding-left: 20px; font-size: 14px; }
 .trow.done .tn { text-decoration: line-through; color: var(--muted); }
 .pack { padding: 8px 0; border-top: 1px solid var(--line); }
@@ -558,3 +558,16 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .cookmode .cutbox ul, .cookmode .freshbox ol, .cookmode .instr .before ul { font-size: 17px; }
 .cookmode.prepsec h3, .cookmode .prepsec h3 { font-size: 19px; }
 @media (prefers-reduced-motion: no-preference) { .trow.tap, .checkzone .check { transition: background .15s ease; } }
+
+/* Składniki przy krokach: który, ile, jak pokrojony, z której miski */
+.schips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.schip { display: inline-block; font-size: 13px; line-height: 1.35; padding: 2px 8px; border-radius: 8px;
+  background: var(--line); color: var(--text); text-decoration: none; }
+.schip small { color: var(--muted); font-size: 12px; }
+.schip.seas { background: transparent; border: 1px dashed var(--muted); }
+.stepl li.done .schip { opacity: .6; }
+.cookmode .schip { font-size: 15px; }
+.prepalso { margin: 4px 0 6px; }
+.seaslist { margin: 4px 0 8px; }
+.misesplit { margin-top: 4px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.misesplit span { padding: 1px 8px; border-radius: 8px; background: var(--line); }

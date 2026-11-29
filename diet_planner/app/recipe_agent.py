@@ -36,7 +36,9 @@ i wykończenie na świeżo w dniu posiłku:
 - `components` – etapy, które można zrobić z wyprzedzeniem i przechować: bazy (ryż, kasza, makaron, ziemniaki),
   sosy, pieczone/duszone mięso i warzywa, zupy, gulasze, pasty, dressingi, pokrojone twarde warzywa, owsianka nocna,
   wymieszane suche składniki. Każdy etap: `name` (krótko, np. „Ryż”, „Sos pomidorowy”), `products` – DOKŁADNE nazwy
-  składników przepisu z listy (każdy składnik najwyżej w jednym etapie), `steps` (krótko, bez gramatur), `minutes`,
+  składników przepisu z listy, `shares` – tylko gdy ten sam składnik jest w dwóch etapach (np. cebula do sosu
+  i do surówki): wpisz go w oba etapy i podaj w każdym, jaka część ilości trafia do tego etapu (np. 0.5); zwykle
+  pusta lista. `steps` (krótko, bez gramatur, ale z nazwą każdego użytego składnika i przyprawy), `minutes`,
   `equipment` (piekarnik, garnek, patelnia, blender, bez obróbki), `fridge_days` – ile dni etap bezpiecznie
   wytrzyma w lodówce (ugotowane mięso, drób, ryż, kasze: 3–4; ryba i owoce morza: 1–2; zupy, sosy, gulasze: 3–4;
   pokrojone twarde warzywa: 3–4; sałaty i miękkie owoce pokrojone: 1), `freezes` – czy dobrze znosi mrożenie
@@ -74,8 +76,19 @@ INSTRUCTION_RULES = """Instrukcje (piszesz je własnymi słowami, jasno, w trybi
   Jeśli danie idzie do piekarnika, rozgrzanie z temperaturą i trybem jest obowiązkowe.
 - `steps` – sposób przygotowania krok po kroku: 4–12 kroków, jedna czynność w kroku (1–2 zdania).
   Podawaj czas, temperaturę, moc ognia (mały/średni/duży), sposób krojenia i oznakę gotowości
-  (np. „aż cebula się zeszkli”, „aż patyczek wyjdzie suchy”). NIE podawaj gramatur ani liczby sztuk – ilości
-  są w tabeli składników i aplikacja przelicza je dla każdej osoby. Nie numeruj kroków w tekście.
+  (np. „aż cebula się zeszkli”, „aż patyczek wyjdzie suchy”). NIE podawaj gramatur ani liczby sztuk – aplikacja
+  przelicza ilości na liczbę porcji i sama pokazuje przy każdym kroku, ile czego użyć. Dlatego w kroku ZAWSZE
+  wymień z nazwy każdy składnik, którego krok używa – tak jak na liście składników (np. „cebula czerwona”,
+  „passata pomidorowa”, nigdy ogólnie „warzywa”, „resztę składników”), a przy dodawaniu pokrojonego składnika
+  napisz, jak jest pokrojony („dodaj pokrojoną w kostkę cebulę”). Gdy dodajesz składnik w częściach, napisz jaką
+  częścią („połowę passaty”). Każdą przyprawę nazwij dokładnie tak jak w `seasonings` – nigdy samo „dopraw”,
+  „przyprawy”, „do smaku” ani „ulubione zioła”. Nie numeruj kroków w tekście.
+- `seasonings` – przyprawy i dodatki smakowe, których nie ma na liście składników (sól, pieprz, przyprawy mielone
+  i suszone zioła, świeże zioła na gałązki, liść laurowy, ząbki czosnku poniżej 3 g itp.), każda z konkretną
+  ilością NA JEDNĄ PORCJĘ: `name` (konkretnie, np. „kmin rzymski mielony”, „papryka słodka wędzona”, „sól”),
+  `amount` (liczba, może być ułamek, np. 0.25) i `unit`: łyżeczka, łyżka, szczypta, ząbek, gałązka, liść, garść,
+  ml albo g. Zawsze realna ilość, nigdy „do smaku”. Pusta lista tylko, gdy danie naprawdę nie potrzebuje przypraw
+  (np. owoc, jogurt z owocami).
 - `storage` – tylko gdy danie nadaje się na zapas (`meal_prep` = true): jak przechowywać (pojemnik, lodówka,
   ile dni, czy można mrozić) i jak odgrzać (patelnia/mikrofala/piekarnik, ewentualnie z odrobiną wody).
   Gdy danie nie jest na zapas – pusty tekst.
@@ -93,7 +106,8 @@ Zasady:
 - Nazwa: bez numeracji; jeśli tekst jest po polsku – tak jak w tekście.
 - Składniki podaj w gramach NA JEDNĄ PORCJĘ: zsumuj ilość z przepisu i podziel przez liczbę porcji. Gdy liczba porcji nie jest podana, oszacuj ją rozsądnie i wpisz w `servings`.
 - Przeliczenia: łyżka oleju/oliwy 10 g, łyżka mąki 10 g, łyżka cukru 12 g, łyżeczka 5 g, szklanka płynu 250 g, szklanka mąki 150 g, jajko 55 g, ząbek czosnku 5 g, średnia cebula 100 g, średni ziemniak 150 g. Produkty suche i mięso podawaj w wadze surowej/suchej.
-- Pomijaj sól, pieprz, przyprawy suszone, wodę i składniki poniżej 3 g na porcję.
+- W składnikach pomijaj sól, pieprz, przyprawy suszone, wodę i składniki poniżej 3 g na porcję – przyprawy
+  (bez wody) wpisz za to do `seasonings` z ilością na jedną porcję (przelicz z przepisu: ilość ÷ liczba porcji).
 - `product`: jeśli składnik odpowiada pozycji z listy bazy produktów, wpisz DOKŁADNIE tę nazwę i ustaw `is_new` = false. Jeśli nie ma go w bazie, wpisz krótką, ogólną nazwę małymi literami (np. „ser ricotta”, „dynia hokkaido”), ustaw `is_new` = true i podaj wartości odżywcze na 100 g produktu surowego (z błonnikiem) (polskie tabele wartości odżywczych), dział sklepu i tagi alergenów. Dla produktów z bazy wartości odżywcze wpisz 0.
 - `slots`: do jakich posiłków danie pasuje (sniadanie, przekaska, obiad, kolacja).
 - `meal_prep`: true, jeśli danie dobrze znosi przechowywanie 1–2 dni i odgrzanie.
@@ -108,10 +122,15 @@ PREP_PROPS = {"prep_plan": {"type": "object", "additionalProperties": False, "re
                             "properties": {
                                 "components": {"type": "array", "items": {
                                     "type": "object", "additionalProperties": False,
-                                    "required": ["name", "products", "steps", "minutes", "equipment", "fridge_days", "freezes"],
+                                    "required": ["name", "products", "shares", "steps", "minutes", "equipment", "fridge_days",
+                                                 "freezes"],
                                     "properties": {
                                         "name": {"type": "string"},
                                         "products": {"type": "array", "items": {"type": "string"}},
+                                        "shares": {"type": "array", "items": {
+                                            "type": "object", "additionalProperties": False,
+                                            "required": ["product", "share"],
+                                            "properties": {"product": {"type": "string"}, "share": {"type": "number"}}}},
                                         "steps": {"type": "array", "items": {"type": "string"}},
                                         "minutes": {"type": "integer"},
                                         "equipment": {"type": "string", "enum": list(nutrition.EQUIPMENT)},
@@ -124,6 +143,11 @@ MISE_PROPS = {"mise": {"type": "array", "items": {"type": "object", "additionalP
                                                   "properties": {"product": {"type": "string"},
                                                                  "action": {"type": "string"},
                                                                  "cut": {"type": "string"}}}}}
+
+SEASONING_PROPS = {"seasonings": {"type": "array", "items": {
+    "type": "object", "additionalProperties": False, "required": ["name", "amount", "unit"],
+    "properties": {"name": {"type": "string"}, "amount": {"type": "number"},
+                   "unit": {"type": "string", "enum": list(nutrition.SEASON_UNITS)}}}}}
 
 SERVING_PROPS = {"serving_mode": {"type": "string", "enum": ["shared", "pieces", "individual"]},
                  "unit": {"type": "string"}, "units_per_portion": {"type": "number"}}
@@ -143,8 +167,8 @@ def _schema():
                "tags": {"type": "array", "items": {"type": "string", "enum": TAGS}}}}
     rec = {"type": "object", "additionalProperties": False,
            "required": ["name", "servings", "time", "slots", "meal_prep", "ingredients",
-                        "prep_notes", "steps", "storage", "serving_mode", "unit", "units_per_portion", "prep_plan",
-                        "mise", "chapter"],
+                        "prep_notes", "steps", "seasonings", "storage", "serving_mode", "unit", "units_per_portion",
+                        "prep_plan", "mise", "chapter"],
            "properties": {
                "name": {"type": "string"}, "servings": {"type": "integer"}, "time": {"type": "integer"},
                "slots": {"type": "array", "items": {"type": "string", "enum": SLOTS}},
@@ -152,7 +176,7 @@ def _schema():
                "prep_notes": {"type": "array", "items": {"type": "string"}},
                "steps": {"type": "array", "items": {"type": "string"}},
                "storage": {"type": "string"}, "chapter": {"type": "string"},
-               **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS}}
+               **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS, **SEASONING_PROPS}}
     return {"type": "object", "additionalProperties": False, "required": ["recipes"],
             "properties": {"recipes": {"type": "array", "items": rec}}}
 
@@ -164,8 +188,8 @@ def norm_name(s):
 # --- Rozpisywanie instrukcji istniejących przepisów ------------------------------------
 
 REWRITE_SYSTEM = """Jesteś agentem przepisów w domowej aplikacji do planowania diety (kuchnia polska).
-Dostajesz gotowe przepisy (nazwa, składniki z gramaturą porcji, obecny skrótowy opis). Rozpisz dla każdego
-instrukcje. Nie zmieniaj dania: trzymaj się składników i opisu, uzupełnij tylko brakujące oczywiste czynności
+Dostajesz gotowe przepisy (nazwa, składniki z gramaturą porcji, obecny opis). Rozpisz dla każdego
+instrukcje od nowa – z nazwanymi składnikami i przyprawami w każdym kroku i listą przypraw z ilościami. Nie zmieniaj dania: trzymaj się składników i opisu, uzupełnij tylko brakujące oczywiste czynności
 (np. rozgrzanie piekarnika, ugotowanie kaszy, umycie i pokrojenie warzyw). Zwróć wynik dla KAŻDEGO przepisu,
 z jego `id` bez zmian.
 
@@ -177,12 +201,13 @@ CLASSIFY_BATCH = 8
 
 def _rewrite_schema():
     item = {"type": "object", "additionalProperties": False,
-            "required": ["id", "prep_notes", "steps", "storage", "serving_mode", "unit", "units_per_portion",
-                         "prep_plan", "mise"],
+            "required": ["id", "prep_notes", "steps", "seasonings", "storage", "serving_mode", "unit",
+                         "units_per_portion", "prep_plan", "mise"],
             "properties": {"id": {"type": "string"},
                            "prep_notes": {"type": "array", "items": {"type": "string"}},
                            "steps": {"type": "array", "items": {"type": "string"}},
-                           "storage": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS}}
+                           "storage": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS,
+                           **SEASONING_PROPS}}
     return {"type": "object", "additionalProperties": False, "required": ["recipes"],
             "properties": {"recipes": {"type": "array", "items": item}}}
 
@@ -220,6 +245,7 @@ def rewrite_instructions(recipes, model=None):
         mise = nutrition.clean_mise(item.get("mise"), r)
         if mise is not None:
             ins["mise"] = mise
+        ins["seasonings"] = nutrition.clean_seasonings(item.get("seasonings")) or []
         if ins["steps"]:
             result[r["id"]] = ins
     return result
@@ -349,6 +375,9 @@ def build_draft(raw, source=None, prods=None):
     mise = nutrition.clean_mise(raw.get("mise"), recipe)
     if mise is not None:
         recipe["mise"] = mise
+    seas = nutrition.clean_seasonings(raw.get("seasonings"))
+    if seas is not None:
+        recipe["seasonings"] = seas
     sv = nutrition.clean_serving(raw.get("serving") or {"mode": raw.get("serving_mode"), "unit": raw.get("unit"),
                                                         "units_per_portion": raw.get("units_per_portion")})
     if sv:

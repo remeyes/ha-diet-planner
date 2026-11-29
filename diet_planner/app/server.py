@@ -83,7 +83,13 @@ def recipes_view(items=None):
     """Przepisy do interfejsu: z policzonym `mise_view` (co i jak pokroić – z pola agenta, z kroków albo ogólnie).
     Tylko w odpowiedzi – zapis przepisu bierze wyłącznie wymienione pola."""
     prods = nutrition.products_map()
-    return [{**r, "mise_view": nutrition.mise_of(r, prods)["items"]} for r in (storage.recipes() if items is None else items)]
+    out = []
+    for r in (storage.recipes() if items is None else items):
+        seas = nutrition.seasonings_of(r)
+        out.append({**r, "mise_view": nutrition.mise_of(r, prods)["items"],
+                    "step_refs": nutrition.step_refs(nutrition.steps_list(r), [i["product"] for i in r["ingredients"]],
+                                                     [x["name"] for x in seas])})
+    return out
 
 
 def save_plan(plan):
@@ -414,6 +420,13 @@ class Handler(BaseHTTPRequestHandler):
         mise = nutrition.clean_mise(raw_mise, rec)
         if mise is not None:
             rec["mise"] = mise
+        # etapy meal prepu i przyprawy z AI – edytor ich nie pokazuje, więc bez nich w zapytaniu bierzemy poprzednie
+        pp = nutrition.clean_prep_plan(r.get("prep_plan", prev.get("prep_plan")), rec)
+        if pp:
+            rec["prep_plan"] = pp
+        seas = nutrition.clean_seasonings(r.get("seasonings", prev.get("seasonings")))
+        if seas is not None:
+            rec["seasonings"] = seas
         for k in ("source", "rating", "lang", "translated_from", "original_name"):
             if prev.get(k):
                 rec[k] = prev[k]

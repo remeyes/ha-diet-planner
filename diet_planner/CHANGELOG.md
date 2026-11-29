@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.19.0
+- Meal prep: przy każdym kroku etykieta ze składnikiem – ile na całą partię, jak pokrojony i z której miski (np. „cebula 250 g · kostka · miska Zupa krem · z kroku 1”). Składnik bez wzmianki w krokach jest w linijce „Przygotuj też”.
+- Lista krojenia: gdy ten sam produkt idzie do kilku dań, pokazuje podział na osobne miski z ilością dla każdego dania.
+- Przyprawy z ilościami (łyżeczki, łyżki, szczypty, ząbki) przeliczane na całą partię i pokazywane przy kroku. Przepisy bez listy przypraw są oznaczone do przepisania w Ustawieniach → Instrukcje, porcjowanie i meal prep (kroki z nazwanymi składnikami, bez samego „dopraw”).
+- Ten sam składnik w dwóch etapach meal prepu dzieli ilość między etapy (wcześniej drugi etap nie miał ilości).
+- Podtytuł zadania pokazuje wszystkie składniki (bez „+1”); ilości zaokrąglone jak w reszcie aplikacji.
+- Poprawka: edycja przepisu nie gubi już podziału na etapy meal prepu.
+
 ## 1.18.2
 - Poprawka: odhaczanie w liście krojenia kończyło się błędem „'id'” w planach przeliczonych przed 1.18 (cięcia bez identyfikatorów). Takie plany przeliczają się teraz same przy starcie i otwarciu – dania, porcje i odhaczenia bez zmian.
 

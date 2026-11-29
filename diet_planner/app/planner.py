@@ -10,6 +10,7 @@ import re
 import mdfields
 import storage
 from nutrition import amount_text, instructions, mise_of, nutrition, prep_plan_of, rnd, serving_of  # noqa: F401 (używane też przez inne moduły)
+from nutrition import portions_factor, seasoning_text, seasonings_of, split_seasonings, step_refs
 
 DAY_NAMES = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
 DAY_SHORT = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
@@ -672,7 +673,7 @@ def place(d, comp):
     return None, "fresh"
 
 
-def _who(plan, m, prods_of):
+def _who(plan, m, prods_of, shares=None):
     sp = m.get("split") or {}
     P = plan["persons"]
     if sp.get("mode") == "shared":
@@ -680,7 +681,8 @@ def _who(plan, m, prods_of):
     if sp.get("mode") == "pieces":
         return ", ".join(f"{p['name']} {sp['counts'][p['id']]} szt." for p in P)
     return "osobno: " + ", ".join(
-        p["name"] + " " + " + ".join(f"{round(m['portions'].get(p['id'], {}).get(k, 0))} g" for k in prods_of)
+        p["name"] + " " + " + ".join(f"{round(m['portions'].get(p['id'], {}).get(k, 0) * (shares or {}).get(k, 1))} g"
+                                     for k in prods_of)
         for p in P)
 
 
@@ -713,6 +715,7 @@ def mise_add(acc, recipe, amounts, prods, only=None):
         c = e["cuts"].setdefault(it["cut"] or it["action"], {"action": it["action"], "cut": it["cut"],
                                                              "source": it["source"], "grams": 0, "recipes": []})
         c["grams"] += g
+        c.setdefault("by_recipe", {})[recipe["name"]] = c.get("by_recipe", {}).get(recipe["name"], 0) + g
         if recipe["name"] not in c["recipes"]:
             c["recipes"].append(recipe["name"])
 
@@ -727,6 +730,9 @@ def mise_list(acc, scope, prods, checked=()):
         for c in cuts:
             c["grams"] = round(c["grams"], 1)
             c["text"] = amount_text(prod, c["grams"])
+            br = c.pop("by_recipe", None)
+            if br is not None:  # ile z tego cięcia idzie do którego dania (osobne miski)
+                c["split"] = [{"recipe": n, "grams": round(g, 1), "text": amount_text(prod, g)} for n, g in br.items()]
             c["id"] = f"{iid}#{c['cut'] or c['action']}"  # subtask: jedno cięcie tego produktu
         item = {"id": iid, "product": k, "total": round(e["total"], 1), "total_text": amount_text(prod, e["total"]),
                 "cuts": cuts, "auto": e["auto"], "meat": prod.get("dept") == MISE_MEAT_DEPT}
@@ -760,6 +766,48 @@ def mise_days(plan, lib, prods):
     return {str(d): mise_list(a, f"d{d}", prods, checked) for d, a in sorted(acc.items()) if a}
 
 
+def _add_seas(acc, seas, factor):
+    for x in seas:
+        e = acc.setdefault(x["name"], {"amount": 0, "unit": x["unit"]})
+        e["amount"] += x["amount"] * factor
+
+
+def _mise_cut(mise, product, recipes):
+    """(cięcie, miska, gramy do miski) produktu z listy krojenia – dla podpowiedzi przy kroku."""
+    item = next((x for x in mise or [] if x["product"] == product), None)
+    if not item:
+        return "", "", None
+    c = next((c for c in item["cuts"] if set(c["recipes"]) & set(recipes)), None)
+    if not c:
+        return "", "", None
+    many = len({n for cc in item["cuts"] for n in cc["recipes"]}) > 1
+    mine = [x for x in c.get("split", []) if x["recipe"] in recipes]
+    bowl = ", ".join(x["recipe"] for x in mine) if many and mine else ""
+    return c.get("cut") or "", bowl, (mine[0]["text"] if bowl and len(mine) == 1 else None)
+
+
+def step_items(steps, amounts, seas, prods, mise, recipes):
+    """Podpowiedzi przy krokach: który składnik, ile (na całą partię), jak pokrojony i z której miski.
+    {"steps": [[chip]], "other": [chip]}, chip = {name, text, cut, bowl, again, seasoning}."""
+    refs = step_refs(steps, [k for k, g in amounts.items() if g > 0], list(seas))
+
+    def chip(x, i=None):
+        n = x["name"] if isinstance(x, dict) else x
+        if n in seas:
+            return {"name": n, "text": seasoning_text(seas[n]["amount"], seas[n]["unit"]), "cut": "", "bowl": "",
+                    "again": None, "seasoning": True}
+        cut, bowl, _ = _mise_cut(mise, n, recipes)
+        again = x["first"] + 1 if isinstance(x, dict) and x["first"] != i else None
+        return {"name": n, "text": amount_text(prods.get(n, {}), amounts[n]), "cut": cut, "bowl": bowl,
+                "again": again, "seasoning": False}
+    return {"steps": [[chip(x, i) for x in st] for i, st in enumerate(refs["steps"])],
+            "other": [chip(n) for n in refs["other"]]}
+
+
+def seas_list(seas):
+    return [{"name": n, "text": seasoning_text(e["amount"], e["unit"])} for n, e in seas.items()]
+
+
 def weekly_prep(plan, lib, prods):
     """Sesje przygotowań (niedziela, ewentualnie środa), rozmrażanie i wykończenia na świeżo."""
     old = {t["id"]: t.get("checked", False) for s in (plan.get("prep") or {}).get("sessions", []) for t in s["tasks"]}
@@ -773,20 +821,29 @@ def weekly_prep(plan, lib, prods):
                 continue
             pp = prep_plan_of(r)
             total = _meal_total(m)
+            factor = portions_factor(r, total)
+            seas_comp, seas_fresh = split_seasonings(r, pp)
             in_comp = {k for c in pp["components"] for k in c["products"]}
-            mise_add(mise_fresh.setdefault(d, {}), r, total, prods,
-                     only={k for k in total if k not in in_comp})  # składniki wykończenia na świeżo
+            only_fresh = {k: g for k, g in total.items() if k not in in_comp}
+            mise_add(mise_fresh.setdefault(d, {}), r, only_fresh, prods)  # składniki wykończenia na świeżo
             slot_name = plan["slots"][m["slot"]]["name"]
             fr = fresh.setdefault(str(d), {}).setdefault(str(m["slot"]), {
                 "minutes": pp["on_day"]["minutes"], "steps": list(pp["on_day"]["steps"]),
-                "from_fridge": [], "from_freezer": [], "auto": pp["auto"]})
+                "from_fridge": [], "from_freezer": [], "auto": pp["auto"],
+                "_amounts": dict(only_fresh), "_seas": {}, "_recipe": r["name"]})
+            _add_seas(fr["_seas"], seas_fresh, factor)
             for c in pp["components"]:
                 session, where = place(d, c)
+                shares = c.get("shares") or {}
+                amounts = {k: round(total.get(k, 0) * shares.get(k, 1), 1) for k in c["products"]}
                 mise_add((mise_fresh.setdefault(d, {}) if session is None else mise_ses.setdefault(session, {})),
-                         r, total, prods, only=set(c["products"]))
+                         r, amounts, prods)
                 if session is None:
                     fr["steps"] = c["steps"] + fr["steps"]
                     fr["minutes"] += c["minutes"]
+                    for k, g in amounts.items():
+                        fr["_amounts"][k] = fr["_amounts"].get(k, 0) + g
+                    _add_seas(fr["_seas"], seas_comp.get(c["name"], []), factor)
                     continue
                 (fr["from_freezer"] if where == "freezer" else fr["from_fridge"]).append(c["name"])
                 if where == "freezer":
@@ -797,16 +854,16 @@ def weekly_prep(plan, lib, prods):
                 t = tasks.setdefault(key, {
                     "id": key, "session": session, "name": f"Ugotuj: {c['products'][0]}" if base else c["name"],
                     "recipes": [], "equipment": c["equipment"], "minutes": c["minutes"],
-                    "steps": c["steps"], "amounts": {}, "containers": [], "checked": old.get(key, False)})
+                    "steps": c["steps"], "amounts": {}, "containers": [], "checked": old.get(key, False), "_seas": {}})
                 t["minutes"] = max(t["minutes"], c["minutes"])
                 if r["name"] not in t["recipes"]:
                     t["recipes"].append(r["name"])
-                amounts = {k: round(total.get(k, 0), 1) for k in c["products"]}
                 for k, g in amounts.items():
                     t["amounts"][k] = round(t["amounts"].get(k, 0) + g, 1)
+                _add_seas(t["_seas"], seas_comp.get(c["name"], []), factor)
                 t["containers"].append({"day": d, "slot": m["slot"], "where": where,
                                         "label": f"{c['name']} · {DAY_SHORT[d]} · {slot_name.lower()}",
-                                        "who": _who(plan, m, c["products"]),
+                                        "who": _who(plan, m, c["products"], shares),
                                         "amount": " + ".join(amount_text(prods.get(k, {}), g) for k, g in amounts.items())})
     sessions = []
     for sid, label in ((SUNDAY, "Niedziela przed tygodniem"), (MIDWEEK, "Środa wieczorem")):
@@ -814,8 +871,12 @@ def weekly_prep(plan, lib, prods):
                     key=lambda t: (EQUIP_ORDER.get(t["equipment"], 9), -t["minutes"], t["name"]))
         if not ts:
             continue
+        mise = mise_list(mise_ses.get(sid, {}), f"s{sid}", prods, checked)
         for t in ts:
+            seas = t.pop("_seas")
             t["amount_text"] = ", ".join(f"{k} {amount_text(prods.get(k, {}), g)}" for k, g in t["amounts"].items())
+            t["seasonings"] = seas_list(seas)
+            t["step_items"] = step_items(t["steps"], t["amounts"], seas, prods, mise, t["recipes"])
             t["active"] = max(1, round(t["minutes"] * ACTIVE_SHARE.get(t["equipment"], 1)))
             t["phase"] = "start" if t["equipment"] in ("piekarnik", "garnek") else "meanwhile"
         # Realny czas: piekarnik i garnki pracują w tle, więc liczy się praca przy kuchni (aktywna)
@@ -823,9 +884,13 @@ def weekly_prep(plan, lib, prods):
         active = sum(t["active"] for t in ts) + PACKING_MIN
         longest = max(t["minutes"] for t in ts)
         sessions.append({"day": sid, "label": label, "minutes": _round5(max(longest, active)),
-                         "active": _round5(active), "tasks": ts,
-                         "mise": mise_list(mise_ses.get(sid, {}), f"s{sid}", prods, checked)})
+                         "active": _round5(active), "tasks": ts, "mise": mise})
     mise_day = {str(d): mise_list(a, f"d{d}", prods, checked) for d, a in sorted(mise_fresh.items()) if a}
+    for d, slots in fresh.items():
+        for fr in slots.values():
+            amounts, seas, rname = fr.pop("_amounts"), fr.pop("_seas"), fr.pop("_recipe")
+            fr["seasonings"] = seas_list(seas)
+            fr["step_items"] = step_items(fr["steps"], amounts, seas, prods, mise_day.get(d), [rname])
     return {"sessions": sessions, "thaw": thaw, "fresh": fresh, "mise_day": mise_day}
 
 
@@ -863,13 +928,14 @@ def prep_toggle(plan, task_id, checked):
     return plan
 
 
-MISE_FORMAT = 2  # podbij przy zmianie budowy listy krojenia (2 = subtaski cięć z id) – plany przeliczą się same
+MISE_FORMAT = 3  # podbij przy zmianie budowy listy krojenia (3 = podział na dania, składniki przy krokach)
 
 
 def mise_sig(plan, lib):
     """Podpis danych, z których liczona jest lista krojenia (format listy + mise i kroki przepisów z planu)."""
     rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"]})
-    data = [MISE_FORMAT] + [(rid, lib.get(rid, {}).get("mise"), lib.get(rid, {}).get("steps")) for rid in rids]
+    data = [MISE_FORMAT] + [(rid, *(lib.get(rid, {}).get(k) for k in ("mise", "steps", "prep_plan", "seasonings")))
+                            for rid in rids]
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -1116,6 +1182,25 @@ def portion_text(m, pid):
     return f"{round(sum(m['portions'].get(pid, {}).values()))} g"
 
 
+def chip_md(c):
+    extra = [x for x in (c.get("cut"), f"miska: {c['bowl']}" if c.get("bowl") else "",
+                         f"z kroku {c['again']}" if c.get("again") else "") if x]
+    return f"{c['name']} {c['text']}" + (f" ({'; '.join(extra)})" if extra else "")
+
+
+def _steps_md(t):
+    si = t.get("step_items") or {}
+    out = []
+    if si.get("other"):
+        out.append("  - Przygotuj: " + ", ".join(chip_md(c) for c in si["other"]))
+    for i, x in enumerate(t["steps"]):
+        chips = (si.get("steps") or [])[i] if i < len(si.get("steps") or []) else []
+        out.append(f"  - {x}" + (f" — *{', '.join(chip_md(c) for c in chips)}*" if chips else ""))
+    if t.get("seasonings"):
+        out.append("  - Przyprawy: " + ", ".join(f"{s['name']} {s['text']}" for s in t["seasonings"]))
+    return out
+
+
 def to_markdown(plan):
     prods = {p["name"]: p for p in storage.products()}
     lib = {r["id"]: r for r in storage.recipes()}
@@ -1131,7 +1216,8 @@ def to_markdown(plan):
         out = [f"\n**{title}**"]
         for it in items:
             out.append(f"- [{'x' if it.get('checked') else ' '}] {it['product']} – **{it['total_text']}**: " +
-                       "; ".join(f"{c['text']} {c['action']} ({', '.join(c['recipes'])})" for c in it["cuts"]))
+                       "; ".join(f"{c['text']} {c['action']} (" + (", ".join(f"{x['recipe']} {x['text']}" for x in c["split"])
+                                 if len(c.get("split") or []) > 1 else ", ".join(c["recipes"])) + ")" for c in it["cuts"]))
         return out
 
     for ses in (plan.get("prep") or {}).get("sessions", []):
@@ -1142,7 +1228,7 @@ def to_markdown(plan):
         for t in ses["tasks"]:
             o.append(f"- [{'x' if t.get('checked') else ' '}] **{t['name']}** ({t['equipment']}, ~{t['minutes']} min): "
                      f"{t['amount_text']}")
-            o += [f"  - {x}" for x in t["steps"]]
+            o += _steps_md(t)
             o += [f"  - 📦 {c['label']}{' · zamrażarka' if c['where'] == 'freezer' else ''} – {c['amount']} ({c['who']})"
                   for c in t["containers"]]
     if plan["schedule"]:

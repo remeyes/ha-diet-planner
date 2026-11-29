@@ -124,13 +124,13 @@ def invent(plan, slot, owned, extra):
         f"Dozwolone produkty: {', '.join(allowed)}"
     )
     schema = {"type": "object", "additionalProperties": False,
-              "required": ["name", "time", "meal_prep", "ingredients", "prep_notes", "steps", "storage",
+              "required": ["name", "time", "meal_prep", "ingredients", "prep_notes", "steps", "seasonings", "storage",
                            "serving_mode", "unit", "units_per_portion"],
               "properties": {
                   "name": {"type": "string"}, "time": {"type": "integer"}, "meal_prep": {"type": "boolean"},
                   "prep_notes": {"type": "array", "items": {"type": "string"}},
                   "steps": {"type": "array", "items": {"type": "string"}}, "storage": {"type": "string"},
-                  **recipe_agent.SERVING_PROPS,
+                  **recipe_agent.SERVING_PROPS, **recipe_agent.SEASONING_PROPS,
                   "ingredients": {"type": "array", "items": {
                       "type": "object", "additionalProperties": False, "required": ["product", "grams"],
                       "properties": {"product": {"type": "string"}, "grams": {"type": "number"}}}}}}
@@ -142,4 +142,5 @@ def invent(plan, slot, owned, extra):
     return {"name": out["name"].strip()[:80], "slots": [s["slot"]], "time": max(5, min(180, int(out["time"]))),
             "meal_prep": bool(out.get("meal_prep")), "ingredients": ings,
             **nutrition.instructions({**out, "meal_prep": bool(out.get("meal_prep"))}),
+            "seasonings": nutrition.clean_seasonings(out.get("seasonings")) or [],
             **({"serving": nutrition.clean_serving(out)} if nutrition.clean_serving(out) else {})}
