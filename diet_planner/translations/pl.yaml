@@ -19,4 +19,4 @@ configuration:
     description: Domyślnie dla importu książek, instrukcji przepisów i błonnika.
   shopping_api_token:
     name: Token API listy zakupów
-    description: Opcjonalny. Gdy ustawiony, inne dodatki muszą podać nagłówek „Authorization: Bearer <token>” przy /api/v1/shopping.
+    description: "Opcjonalny. Gdy ustawiony, inne dodatki muszą podać nagłówek „Authorization: Bearer <token>” przy /api/v1/shopping."

@@ -13,4 +13,4 @@ configuration:
     name: Default model (cheaper)
   shopping_api_token:
     name: Shopping list API token
-    description: Optional. When set, other add-ons must send "Authorization: Bearer <token>" to /api/v1/shopping.
+    description: 'Optional. When set, other add-ons must send "Authorization: Bearer <token>" to /api/v1/shopping.'

@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.18.1
+- Poprawka: opisy opcji w konfiguracji dodatku (tłumaczenia PL/EN) znów się wczytują – błąd składni YAML z 1.16.0 sprawiał, że HA pokazywał techniczne nazwy opcji bez opisów. Budowanie dodatku sprawdza teraz poprawność plików YAML.
+
 ## 1.18.0
 - Gotowanie na iPadzie: produkt krojony na kilka sposobów to zadanie z podzadaniami (np. cebula – drobna kostka / piórka / kostka 1 cm, każde z własnym polem; rodzic odhacza się sam albo odhacza wszystkie naraz). Duże pola 44 pkt, cały wiersz do stuknięcia, odhaczone wyszarzone na końcu listy. Przyklejony pasek postępu, przełącznik „Nie wygaszaj ekranu” (iPadOS 16.4+) i większy tekst w meal prepie, liście krojenia i zakładce Gotowanie.
 
