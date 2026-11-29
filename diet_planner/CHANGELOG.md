@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.20.1
+- Poprawka: po zmianie nazwy produktu (np. „passata pomidorowa” → „przecier pomidorowy” z propozycji tłumaczeń) albo dopisaniu składnika do przepisu meal prep i przepis pokazywały „0 g”, bo zapisany plan trzymał porcje pod starą nazwą. Plany dopasowują teraz porcje do aktualnych składników (stare nazwy przez aliasy, nowe składniki w tej samej skali) – przeliczają się same przy starcie i otwarciu; dania i odhaczenia zostają, odhaczenie w zakupach idzie za nową nazwą.
+
 ## 1.20.0
 - Inne dodatki mogą zgłosić, że pozycja z listy zakupów została kupiona: `POST /api/v1/shopping/check` z `id` albo `ids` (opcjonalnie `checked: false` cofa odhaczenie, `by` – kto kupił). Zmianę od razu widać w panelu, w sensorze i w zdarzeniu `diet_planner_shopping_updated`.
 

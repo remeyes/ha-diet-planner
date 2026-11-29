@@ -948,6 +948,8 @@ def mise_stale(plan, lib=None):
             return True
     elif "mise_days" not in plan:
         return True
+    if any(m["recipe"] in lib and meal_out_of_sync(m, lib[m["recipe"]]) for d in plan["days"] for m in d["meals"]):
+        return True  # przepis zmienił składniki albo produkt zmienił nazwę – porcje do dopasowania
     return plan.get("mise_sig") != mise_sig(plan, lib)
 
 
@@ -1020,10 +1022,55 @@ def schedule(plan, lib):
     return sorted(out, key=lambda x: x["cook_day"])
 
 
+def _sync_amounts(amounts, base, aliases, prods):
+    """Gramy posiłku zgodne z aktualnymi składnikami przepisu: stare nazwy produktów (po zmianie nazwy
+    albo scaleniu) → nowe, składniki dopisane do przepisu – w tej samej skali co reszta, usunięte – precz."""
+    out = {}
+    for k, g in amounts.items():
+        k = aliases.get(k, k)
+        out[k] = out.get(k, 0) + g
+    known = [k for k in base if k in out]
+    f = sum(out[k] for k in known) / (sum(base[k] for k in known) or 1) if known else 1
+    return {k: out[k] if k in out else rnd(prods.get(k, {}), base[k] * f) for k in base}
+
+
+def meal_out_of_sync(m, recipe):
+    names = {i["product"] for i in recipe.get("ingredients", [])}
+    return any(set(por) != names for por in m.get("portions", {}).values())
+
+
+def sync_meals(plan, lib, prods, aliases=None):
+    """Dopasowuje porcje zapisane w planie do aktualnych przepisów (np. „passata pomidorowa” przemianowana
+    na „przecier pomidorowy” – bez tego przepis pokazywał „0 g”). Zwraca liczbę poprawionych posiłków."""
+    aliases = storage.aliases() if aliases is None else aliases
+    n = 0
+    for day in plan["days"]:
+        for m in day["meals"]:
+            r = lib.get(m["recipe"])
+            if not r or not meal_out_of_sync(m, r):
+                continue
+            base = nutrition_base(r)
+            m["portions"] = {pid: _sync_amounts(por, base, aliases, prods) for pid, por in m["portions"].items()}
+            sp = m.get("split") or {}
+            if sp.get("total"):
+                sp["total"] = _sync_amounts(sp["total"], base, aliases, prods)
+            n += 1
+    return n
+
+
+def nutrition_base(recipe):
+    out = {}
+    for i in recipe["ingredients"]:
+        out[i["product"]] = out.get(i["product"], 0) + float(i["grams"])
+    return out
+
+
 def rebuild(plan):
     """Przelicza sumy dni, harmonogram i listę zakupów (zachowując odhaczenia)."""
     prods = {p["name"]: p for p in storage.products()}
     lib = {r["id"]: r for r in storage.recipes()}
+    aliases = storage.aliases()
+    sync_meals(plan, lib, prods, aliases)
     totals_needed = {}
     for day in plan["days"]:
         tot = {}
@@ -1049,7 +1096,7 @@ def rebuild(plan):
         plan["mise_days"] = mise_days(plan, lib, prods)
         plan.pop("prep", None)
 
-    old = {i["id"]: i for i in plan.get("shopping", {}).get("items", [])}
+    old = {aliases.get(i["id"], i["id"]): i for i in plan.get("shopping", {}).get("items", [])}
     items = []
     for name, g in totals_needed.items():
         prod = prods.get(name, {})
