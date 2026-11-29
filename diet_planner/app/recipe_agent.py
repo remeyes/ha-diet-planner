@@ -392,10 +392,13 @@ def split_text(text, overlap=SPLIT_OVERLAP):
     return text[:cut].strip(), text[max(0, cut - overlap):].strip()
 
 
-def _extract(text, prods, model, depth=0, task="recipe_text"):
+def _extract(text, prods, model, depth=0, task="recipe_text", only=None):
     """Surowe przepisy z modelu. Gdy odpowiedź nie mieści się w limicie tokenów
-    (dużo przepisów w jednym fragmencie), dzieli tekst na połówki i przetwarza osobno."""
-    content = (f"Baza produktów (dokładne nazwy): {', '.join(sorted(prods))}\n\n"
+    (dużo przepisów w jednym fragmencie), dzieli tekst na połówki i przetwarza osobno.
+    `only` – lista tytułów: model ma wyciągnąć tylko te przepisy."""
+    pick = ("Wyciągnij TYLKO te przepisy (pomiń wszystkie inne): " + "; ".join(f"„{t}”" for t in only) + "\n\n"
+            if only else "")
+    content = (pick + f"Baza produktów (dokładne nazwy): {', '.join(sorted(prods))}\n\n"
                f"Tekst do przetworzenia:\n<tekst>\n{text}\n</tekst>")
     try:
         out = ai.ask_json([{"type": "text", "text": content}], _schema(), purpose="agent przepisów",
@@ -404,19 +407,33 @@ def _extract(text, prods, model, depth=0, task="recipe_text"):
         if depth >= MAX_SPLIT_DEPTH or len(text) < 2 * SPLIT_OVERLAP:
             raise
         a, b = split_text(text)
-        return _extract(a, prods, model, depth + 1, task) + _extract(b, prods, model, depth + 1, task)
+        return (_extract(a, prods, model, depth + 1, task, only) +
+                _extract(b, prods, model, depth + 1, task, only))
     return out.get("recipes", [])
 
 
-def from_text(text, source=None, model=None, task="recipe_text"):
-    """Wywołuje model i zwraca listę szkiców (bez duplikatów z biblioteką i kolejką)."""
+def _matches(name, titles):
+    k = norm_name(name)
+    for t in titles:
+        o = norm_name(t)
+        if k and o and (k == o or (min(len(k.split()), len(o.split())) >= 2 and (f" {k} " in f" {o} " or f" {o} " in f" {k} "))):
+            return True
+    return False
+
+
+def from_text(text, source=None, model=None, task="recipe_text", only=None):
+    """Wywołuje model i zwraca listę szkiców (bez duplikatów z biblioteką i kolejką).
+    `only` – tytuły do wyciągnięcia (import zaznaczonych przepisów z książki)."""
     text = (text or "").strip()
     if len(text) < 40:
         raise ValueError("Za mało tekstu – wklej cały przepis ze składnikami.")
     prods = nutrition.products_map()
     seen = known_names()
     drafts = []
-    for raw in _extract(text[:60000], prods, model, task=task):
+    raws = _extract(text[:60000], prods, model, task=task, only=only)
+    if only and len(raws) > len(only):  # model dał więcej, niż prosiliśmy – zostaw pasujące tytuły
+        raws = [r for r in raws if _matches(r.get("name"), only)] or raws[:len(only)]
+    for raw in raws:
         d = build_draft(raw, source, prods)
         key = norm_name(d["recipe"]["name"])
         if not key or key in seen:
@@ -503,7 +520,35 @@ def accept_clean():
 
 def reject(draft_id):
     with storage.LOCK:
-        save_inbox([x for x in inbox() if x["id"] != draft_id])
+        items = inbox()
+        d = next((x for x in items if x["id"] == draft_id), None)
+        save_inbox([x for x in items if x["id"] != draft_id])
+    src = ((d or {}).get("recipe") or {}).get("source") or {}
+    if src.get("file"):
+        import books  # leniwie – books importuje recipe_agent
+        books.mark_rejected(src["file"], d["recipe"].get("name"))
+
+
+def accept_many(ids):
+    """Zatwierdza zaznaczone szkice; wymagające poprawek pomija. Zwraca (zatwierdzone, pominięte)."""
+    accepted, skipped = [], []
+    for i in ids or []:
+        d = next((x for x in inbox() if x["id"] == i), None)
+        if d is None:
+            continue
+        if is_blocking(d.get("warnings")):
+            skipped.append(d["recipe"]["name"])
+            continue
+        try:
+            accepted.append(accept(i))
+        except ValueError:
+            skipped.append(d["recipe"]["name"])
+    return accepted, skipped
+
+
+def reject_many(ids):
+    for i in ids or []:
+        reject(i)
 
 
 def update(draft_id, recipe):

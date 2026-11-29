@@ -1,5 +1,12 @@
 # Zmiany
 
+## 1.17.0
+- Zakładka Książki: przepisy każdej książki z etykietą stanu (W bibliotece / Do przejrzenia / Niezaimportowany / Odrzucony), filtry (szukaj, stan, książka) i zaznaczanie wielu przepisów z „Importuj zaznaczone” – AI czyta tylko fragmenty z wybranymi przepisami.
+- Tani „Skan spisu przepisów” (tylko tytuły) przed importem; „Importuj całość” bez zmian.
+- Do przejrzenia: filtry (szukaj, książka, posiłek, uwagi) oraz „Zatwierdź / Odrzuć zaznaczone”.
+- Poprawka: przepisy z plików z polskimi literami w nazwie są poprawnie przypisane do swojej książki.
+- Zmiany wyłącznie dopisują dane – biblioteka przepisów i produktów zostaje nietknięta.
+
 ## 1.16.0
 - Lista zakupów dla innych dodatków (np. agregatorów zakupów): wewnętrzne API tylko do odczytu `http://4568a350-diet-planner:8099/api/v1/shopping` w sieci Supervisora (bieżący i przyszły tydzień, stabilny format v1) oraz zdarzenie HA `diet_planner_shopping_updated` po każdej zmianie listy. Opcjonalny token w konfiguracji (`shopping_api_token`). Reszta aplikacji nadal tylko przez panel HA.
 

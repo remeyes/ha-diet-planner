@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/translate":
                 return self._send(200, translate_job.status())
             if p == "/api/books":
-                return self._send(200, {"books": books.list_books(), "ai": ai.ai_status()})
+                return self._send(200, {"books": books.books_with_catalog(), "ai": ai.ai_status()})
             m = re.match(r"^/api/plans/(\d{4}-W\d{2})(/export\.md)?$", p)
             if m:
                 with storage.LOCK:
@@ -208,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/books/upload":
                 name = urllib.parse.unquote(self.headers.get("X-Filename", ""))
                 saved = books.save_upload(name, self.rfile, int(self.headers.get("Content-Length", 0)))
-                return self._send(200, {"file": saved, "books": books.list_books()})
+                return self._send(200, {"file": saved, "books": books.books_with_catalog()})
             body = self._body()
             # Zapytania do AI trwają długo – wykonujemy je poza blokadą zapisu.
             if p == "/api/recipes/draft":
@@ -221,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
                                            _limit(body))
                 with storage.LOCK:
                     return self._send(200, save_plan(plan))
-            m = re.match(r"^/api/books/(estimate|import|cancel|delete)$", p)
+            m = re.match(r"^/api/books/(estimate|import|cancel|delete|scan_estimate|scan|import_selected)$", p)
             if m:
                 return self._send(200, self._books(m.group(1), body))
             if p == "/api/ai/test":  # krótkie zapytanie do modelu (poza blokadą zapisu)
@@ -245,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                 fn = {"estimate": instructions_job.estimate, "start": instructions_job.start}.get(m.group(1))
                 return self._send(200, fn(choice) if fn else instructions_job.cancel())
             with storage.LOCK:
-                m = re.match(r"^/api/inbox/(accept|accept_clean|reject|update)$", p)
+                m = re.match(r"^/api/inbox/(accept|accept_clean|accept_many|reject|reject_many|update)$", p)
                 if m:
                     return self._send(200, self._inbox(m.group(1), body))
                 if p == "/api/recipes/rate":
@@ -293,14 +293,20 @@ class Handler(BaseHTTPRequestHandler):
     def _books(self, action, body):
         name = body.get("file") or ""
         if action == "estimate":
-            return {"estimate": books.estimate(name), "books": books.list_books()}
-        if action == "import":
+            return {"estimate": books.estimate(name), "books": books.books_with_catalog()}
+        if action == "scan_estimate":
+            return {"estimate": books.estimate_scan(name), "books": books.books_with_catalog()}
+        if action == "scan":
+            books.start_scan(name)
+        elif action == "import_selected":
+            books.start_import_selected(body.get("selection") or {})
+        elif action == "import":
             books.start_import(name)
         elif action == "cancel":
             books.cancel()
         else:
             books.delete_book(name)
-        return {"books": books.list_books()}
+        return {"books": books.books_with_catalog()}
 
     def _inbox(self, action, body):
         if action == "accept":
@@ -311,7 +317,13 @@ class Handler(BaseHTTPRequestHandler):
             n = len(recipe_agent.accept_clean())
             return {"accepted": n, "items": recipe_agent.inbox(), "recipes": recipes_view(),
                     "products": storage.products()}
-        if action == "reject":
+        if action == "accept_many":
+            acc, skipped = recipe_agent.accept_many(body.get("ids"))
+            return {"accepted": len(acc), "skipped": skipped, "items": recipe_agent.inbox(), "recipes": recipes_view(),
+                    "products": storage.products()}
+        if action == "reject_many":
+            recipe_agent.reject_many(body.get("ids"))
+        elif action == "reject":
             recipe_agent.reject(body.get("id"))
         else:
             recipe_agent.update(body.get("id"), body.get("recipe") or {})

@@ -22,6 +22,7 @@ const CHEVRON = '<svg class="chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"
 
 const S = {
   rtab: "lib", inbox: null, books: null, booksAi: null, instr: null, instrAt: 0, instrModel: "import",
+  fb: { q: "", book: "", status: "" }, fi: { q: "", book: "", slot: "", warn: "" }, sel: { books: new Set(), inbox: new Set() }, bopen: new Set(),
   data: null, view: "dzis", week: null, weekSel: null, wday: null, nextPrep: null, plan: null, planWeek: null, day: null,
   open: new Set(), person: null, edits: {}, rfilter: "", rsearch: "", busy: false, lastPlanJson: "",
   stab: "osoby", mtab: {}, mperson: null,
@@ -778,15 +779,37 @@ function aiNote() {
   const a = S.data.ai || {};
   return a.available ? "" : `<div class="alert">AI jest wyłączone: ${esc(a.reason || "brak konfiguracji")}</div>`;
 }
+function inboxBook(d) { return d.recipe.source?.book || ""; }
+function inboxFiltered() {
+  const f = S.fi, q = f.q.toLowerCase();
+  return S.inbox.filter(d => { const r = d.recipe;
+    return (!q || r.name.toLowerCase().includes(q) || r.ingredients.some(i => i.product.includes(q))) &&
+      (!f.book || inboxBook(d) === f.book) && (!f.slot || r.slots.includes(f.slot)) &&
+      (!f.warn || (f.warn === "clean" ? !d.warnings.length : f.warn === "warn" ? d.warnings.length && !d.blocking : d.blocking)); });
+}
+function chipFilter(kind, key, opts) {  // opts: [[wartość, etykieta, licznik?]]
+  return `<div class="filters">${opts.map(([k, v, n]) => `<button class="${S[kind][key] === k ? "active" : ""}" data-act="lf" data-kind="${kind}" data-key="${key}" data-k="${esc(k)}">${esc(v)}${n != null ? ` <small>${n}</small>` : ""}</button>`).join("")}</div>`;
+}
+function bulkBar(kind, n, actions) {
+  return n ? `<div class="bulkbar"><b>Zaznaczono: ${n}</b><button class="btn small ghost" data-act="selclear" data-kind="${kind}">Wyczyść</button><span class="spacer"></span>${actions}</div>` : "";
+}
 function viewInbox() {
   if (S.tabErr) return tabError();
   if (!S.inbox) return '<div class="loading">Wczytywanie…</div>';
   if (!S.inbox.length) return `<div class="card empty"><div class="big">📥</div><p>Brak przepisów do przejrzenia. Dodaj przepis z tekstu albo zaimportuj książkę.</p></div>`;
-  const clean = S.inbox.filter(d => !d.warnings.length).length;
+  const ids = new Set(S.inbox.map(d => d.id)); for (const x of [...S.sel.inbox]) if (!ids.has(x)) S.sel.inbox.delete(x);
+  const clean = S.inbox.filter(d => !d.warnings.length).length, list = inboxFiltered(), sel = S.sel.inbox;
+  const books = [...new Set(S.inbox.map(inboxBook).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pl"));
+  const allSel = list.length && list.every(d => sel.has(d.id));
   return `<div class="row" style="margin-bottom:12px"><span class="sub">${S.inbox.length} szkiców od agenta przepisów. Kalorie policzyła aplikacja z bazy produktów.</span><span class="spacer"></span>
     ${clean ? `<button class="btn primary small" data-act="acceptclean">Zatwierdź wszystkie bez uwag (${clean})</button>` : ""}</div>
-    <div class="grid-r">${S.inbox.map(d => { const r = d.recipe, n = d.nutrition.per_portion;
-      return `<div class="card rcard draft">${slotIcon(r)}<div class="rmain"><h3>${esc(niceName(r.name))}</h3>
+    <input class="search" type="search" placeholder="Szukaj szkicu albo składnika…" value="${esc(S.fi.q)}" data-input="fi-q">
+    ${books.length > 1 ? chipFilter("fi", "book", [["", "Wszystkie książki"], ...books.map(b => [b, bookTitle(b) || b, S.inbox.filter(d => inboxBook(d) === b).length])]) : ""}
+    ${chipFilter("fi", "slot", [["", "Każdy posiłek"], ...Object.entries(SLOTS)])}
+    ${chipFilter("fi", "warn", [["", "Wszystkie"], ["clean", "Bez uwag", clean], ["warn", "Z uwagami", S.inbox.filter(d => d.warnings.length && !d.blocking).length], ["block", "Wymaga poprawek", S.inbox.filter(d => d.blocking).length]])}
+    <div class="row" style="margin-bottom:10px"><label class="selall"><input type="checkbox" data-selall="inbox" ${allSel ? "checked" : ""}> Zaznacz widoczne (${list.length})</label></div>
+    <div class="grid-r">${list.map(d => { const r = d.recipe, n = d.nutrition.per_portion;
+      return `<div class="card rcard draft ${sel.has(d.id) ? "picked" : ""}">${slotIcon(r)}<div class="rmain"><h3><label class="pick"><input type="checkbox" data-sel="inbox" data-k="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""} aria-label="Zaznacz ${esc(r.name)}"> ${esc(niceName(r.name))}</label></h3>
         <div class="meta">${r.slots.map(s => SLOTS[s]).join(" · ")} · ${r.time} min${r.meal_prep ? " · na zapas" : ""}${d.servings_source ? ` · w źródle ${d.servings_source} porcji` : ""}</div>
         <div class="chips">${r.source?.book ? `<span class="chip book">📖 ${esc(r.source.book)}</span>` : ""}${r.source?.chapter ? `<span class="chip">${esc(r.source.chapter)}</span>` : ""}
           ${d.new_products.map(p => `<span class="chip tag" title="${p.kcal} kcal/100 g – wartości szacunkowe">nowy: ${esc(p.name)}</span>`).join("")}</div>
@@ -797,28 +820,60 @@ function viewInbox() {
         <div class="row">${d.blocking ? `<button class="btn small primary" data-act="editdraft" data-id="${d.id}">Popraw i zatwierdź</button>`
           : `<button class="btn small primary" data-act="accept" data-id="${d.id}">Zatwierdź</button>
           <button class="btn small" data-act="editdraft" data-id="${d.id}">Edytuj</button>`}<span class="spacer"></span>
-          <button class="btn small ghost danger" data-act="reject" data-id="${d.id}">Odrzuć</button></div></div></div>`; }).join("")}</div>`;
+          <button class="btn small ghost danger" data-act="reject" data-id="${d.id}">Odrzuć</button></div></div></div>`; }).join("") || '<p class="sub">Brak szkiców dla wybranych filtrów.</p>'}</div>
+    ${bulkBar("inbox", sel.size, `<button class="btn small primary" data-act="acceptsel">Zatwierdź zaznaczone</button><button class="btn small danger" data-act="rejectsel">Odrzuć zaznaczone</button>`)}`;
 }
 const STATUS = { new: "nowy", ready: "gotowy do importu", importing: "importowanie…", paused: "wstrzymany", done: "zaimportowany", error: "błąd" };
+const BSTATUS = { library: ["✅", "W bibliotece"], inbox: ["📥", "Do przejrzenia"], new: ["⬜", "Niezaimportowany"], rejected: ["✕", "Odrzucony"] };
+const selKey = (f, k) => f + "\u0000" + k;
+function bookRows(b) {
+  const f = S.fb, q = f.q.toLowerCase();
+  return b.catalog.filter(r => (!f.status || r.status === f.status) && (!q || r.title.toLowerCase().includes(q) || (r.chapter || "").toLowerCase().includes(q)))
+    .sort((x, y) => (x.chapter || "").localeCompare(y.chapter || "", "pl", { numeric: true }) || x.title.localeCompare(y.title, "pl"));
+}
 function viewBooks() {
   if (S.tabErr) return tabError();
   if (!S.books) return '<div class="loading">Wczytywanie…</div>';
-  const mb = b => (b / 1048576).toFixed(1).replace(".", ",") + " MB";
-  return aiNote() + `<div class="card"><h2>Twoje książki kucharskie <small>PDF z tekstem · EPUB · MOBI/AZW3</small></h2>
+  const mb = b => (b / 1048576).toFixed(1).replace(".", ",") + " MB", f = S.fb, sel = S.sel.books;
+  const tot = { library: 0, inbox: 0, new: 0, rejected: 0 }; for (const b of S.books) for (const k in tot) tot[k] += b.counts[k];
+  const selectable = r => r.status === "new" || r.status === "rejected";
+  const shown = S.books.filter(b => !f.book || b.file === f.book).map(b => [b, bookRows(b)]).filter(([b, rows]) => rows.length || (!f.q && !f.status));
+  const visibleNew = shown.flatMap(([b, rows]) => rows.filter(selectable).map(r => selKey(b.file, r.key)));
+  const anyRunning = S.books.some(b => b.running);
+  return aiNote() + `<details class="card upload"><summary><b>⤒ Dodaj książkę</b> <small class="sub">PDF z tekstem · EPUB · MOBI/AZW3</small></summary>
     <p class="sub">Wrzuć pliki do folderu <code>books/</code> w katalogu danych (na Home Assistant: udział Samba <code>addon_configs</code> → <code>…_diet_planner/books</code>) albo wgraj je tutaj.
-    Agent przepisów wyciągnie z nich przepisy, przeliczy składniki na produkty z bazy i odda je do przejrzenia. Pliki z DRM nie dadzą się odczytać.</p>
-    <label class="btn"><input type="file" accept=".pdf,.epub,.mobi,.azw3,.azw" data-upload hidden>⤒ Wgraj plik</label></div>
-    ${S.books.map(b => { const pct = b.chunks_total ? Math.round(b.chunks_done / b.chunks_total * 100) : 0; const e = b.estimate;
-      return `<div class="card book"><h2>${esc(b.title)} <small>${esc(STATUS[b.status] || b.status)}</small></h2>
-        <p class="sub">${esc(b.file)} · ${mb(b.size)}${b.chunks_total ? ` · fragmenty ${b.chunks_done}/${b.chunks_total}` : ""}${b.drafts ? ` · ${b.drafts} przepisów do przejrzenia` : ""}</p>
-        ${b.chunks_total ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
-        ${e ? `<p class="sub">Szacowany koszt importu: <b>${usdTxt(e.usd)}</b> (${e.chunks} fragm., ~${fmt(e.tokens_in / 1000)} tys. tokenów, model ${esc(e.model)})</p>` : ""}
-        ${b.errors.length ? `<details class="info"><summary>Błędy (${b.errors.length})</summary><ul>${b.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    Najpierw zeskanuj spis przepisów (tanio), potem zaznacz, które przepisy zaimportować – albo zaimportuj całą książkę. Pliki z DRM nie dadzą się odczytać.</p>
+    <label class="btn"><input type="file" accept=".pdf,.epub,.mobi,.azw3,.azw" data-upload hidden>⤒ Wgraj plik</label></details>
+    <input class="search" type="search" placeholder="Szukaj przepisu albo rozdziału we wszystkich książkach…" value="${esc(f.q)}" data-input="fb-q">
+    ${chipFilter("fb", "status", [["", "Wszystkie", tot.library + tot.inbox + tot.new + tot.rejected], ["new", "Niezaimportowane", tot.new], ["inbox", "Do przejrzenia", tot.inbox], ["library", "W bibliotece", tot.library], ["rejected", "Odrzucone", tot.rejected]])}
+    ${S.books.length > 1 ? `<div class="row bfilter"><select data-input="fb-book" aria-label="Książka"><option value="">Wszystkie książki (${S.books.length})</option>${S.books.map(b => `<option value="${esc(b.file)}" ${f.book === b.file ? "selected" : ""}>${esc(b.title)}</option>`).join("")}</select>
+      ${visibleNew.length ? `<label class="selall"><input type="checkbox" data-selall="books" ${visibleNew.every(k => sel.has(k)) ? "checked" : ""}> Zaznacz widoczne niezaimportowane (${visibleNew.length})</label>` : ""}</div>` : ""}
+    ${shown.map(([b, rows]) => { const e = b.estimate, se = b.scan_estimate, c = b.counts;
+      const open = S.bopen.has(b.file) || !!f.q || !!f.status || !!f.book;
+      const pct = b.scanning ? Math.round(b.toc_chunks_done / (b.toc_total || 1) * 100) : b.status === "importing" || (b.running && b.chunks_total) ? Math.round(b.chunks_done / (b.chunks_total || 1) * 100) : 0;
+      return `<details class="card book bk" data-file="${esc(b.file)}" ${open ? "open" : ""}><summary><span class="bk-title"><b>${esc(b.title)}</b>
+          <small class="sub">${esc(b.file)} · ${mb(b.size)}</small></span>
+        <span class="chips">${c.library ? `<span class="chip st-library">✅ ${c.library}</span>` : ""}${c.inbox ? `<span class="chip st-inbox">📥 ${c.inbox}</span>` : ""}${c.new ? `<span class="chip st-new">⬜ ${c.new}</span>` : ""}${c.rejected ? `<span class="chip st-rejected">✕ ${c.rejected}</span>` : ""}
+          ${b.running ? `<span class="chip split">${b.scanning ? "skanowanie…" : "importowanie…"}</span>` : !b.toc_done ? '<span class="chip">bez spisu</span>' : ""}</span></summary>
+        ${b.running ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
+        ${!b.toc_done ? `<p class="sub">${b.catalog.length ? "Pokazuję przepisy już zaimportowane z tej książki." : "Brak zaimportowanych przepisów."} Zeskanuj spis przepisów, żeby zobaczyć wszystkie i wybrać, które zaimportować.</p>` : ""}
+        ${b.selected && b.selected.done < b.selected.total && !b.running ? `<p class="sub">Import zaznaczonych przerwany: ${b.selected.done}/${b.selected.total} fragmentów.</p>` : ""}
+        ${se && !b.toc_done ? `<p class="sub">Koszt skanu spisu: <b>${usdTxt(se.usd)}</b> (${se.chunks} fragm., model ${esc(se.model)})</p>` : ""}
+        ${e && b.status !== "done" ? `<p class="sub">Koszt importu całości: <b>${usdTxt(e.usd)}</b> (${e.chunks} fragm., model ${esc(e.model)})</p>` : ""}
+        ${b.errors.length ? `<details class="info"><summary>Uwagi (${b.errors.length})</summary><ul>${b.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
         <div class="row">${b.running ? `<button class="btn small" data-act="bcancel">⏸ Wstrzymaj</button>`
-          : `${!e ? `<button class="btn small" data-act="bestimate" data-f="${esc(b.file)}">Oszacuj koszt</button>` : ""}
-             ${b.status !== "done" && b.status !== "error" ? `<button class="btn small primary" data-act="bimport" data-f="${esc(b.file)}" ${S.data.ai?.available ? "" : "disabled"}>${b.status === "paused" ? "▶ Wznów import" : "Importuj przepisy"}</button>` : ""}`}
-          <span class="spacer"></span>${b.running ? "" : `<button class="btn small ghost danger" data-act="bdelete" data-f="${esc(b.file)}">Usuń plik</button>`}</div></div>`; }).join("") ||
-      '<div class="card empty"><div class="big">📚</div><p>Brak książek w folderze.</p></div>'}`;
+          : `${!b.toc_done ? (se ? `<button class="btn small primary" data-act="bscan" data-f="${esc(b.file)}" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>${b.toc_chunks_done ? "▶ Wznów skan" : "🔎 Skanuj spis przepisów"}</button>`
+              : `<button class="btn small" data-act="bscanest" data-f="${esc(b.file)}">🔎 Oszacuj skan spisu</button>`) : `<button class="btn small ghost" data-act="bscanest" data-f="${esc(b.file)}" title="Skanuj ponownie">↻ Spis</button>`}
+             ${b.status !== "done" && b.status !== "error" ? (e ? `<button class="btn small" data-act="bimport" data-f="${esc(b.file)}" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>${b.status === "paused" ? "▶ Wznów import całości" : "Importuj całość"}</button>`
+               : `<button class="btn small ghost" data-act="bestimate" data-f="${esc(b.file)}">Oszacuj import całości</button>`) : ""}`}
+          <span class="spacer"></span>${b.running ? "" : `<button class="btn small ghost danger" data-act="bdelete" data-f="${esc(b.file)}">Usuń plik</button>`}</div>
+        <div class="blist">${rows.map(r => { const k = selKey(b.file, r.key), [ic, lab] = BSTATUS[r.status], can = selectable(r);
+          return `<div class="brow st-${r.status} ${sel.has(k) ? "picked" : ""}"><label class="pick">${can ? `<input type="checkbox" data-sel="books" data-k="${esc(k)}" ${sel.has(k) ? "checked" : ""} aria-label="Zaznacz ${esc(r.title)}">` : '<span class="cbx-sp"></span>'}</label>
+            <span class="btxt">${r.recipe_id ? `<button class="plink" data-act="recipe" data-id="${esc(r.recipe_id)}">${esc(niceName(r.title))}</button>` : r.draft_id ? `<button class="plink" data-act="rtab" data-k="inbox">${esc(niceName(r.title))}</button>` : esc(niceName(r.title))}
+              ${r.chapter ? `<small class="sub">${esc(r.chapter)}</small>` : ""}</span>
+            ${r.kcal ? `<small class="sub">${fmt(r.kcal)} kcal</small>` : ""}<span class="chip st-${r.status}" title="${lab}">${ic} ${lab}</span></div>`; }).join("") || '<p class="sub">Brak przepisów dla wybranych filtrów.</p>'}</div></details>`; }).join("") ||
+      '<div class="card empty"><div class="big">📚</div><p>Brak książek w folderze albo przepisów dla wybranych filtrów.</p></div>'}
+    ${bulkBar("books", sel.size, `<button class="btn small primary" data-act="bimportsel" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>Importuj zaznaczone</button>`)}`;
 }
 async function loadRecipeTab() {
   S.tabErr = null;
@@ -1342,6 +1397,26 @@ document.addEventListener("click", e => {
       if (!confirm(`Zaimportować przepisy z „${b.title}”? ${cost} Tekst książki zostanie wysłany do Claude API we fragmentach.`)) return;
       guard(async () => { S.books = (await api("api/books/import", { file: t.dataset.f })).books; render(); toast("Import ruszył – możesz przeglądać aplikację"); });
     },
+    lf: () => { const o = S[t.dataset.kind]; o[t.dataset.key] = o[t.dataset.key] === t.dataset.k && t.dataset.k ? "" : t.dataset.k; render(); },
+    selclear: () => { S.sel[t.dataset.kind].clear(); render(); },
+    acceptsel: () => guard(async () => {
+      const out = await api("api/inbox/accept_many", { ids: [...S.sel.inbox] }); S.sel.inbox.clear(); applyInbox(out);
+      toast(`Zatwierdzono: ${out.accepted}${out.skipped.length ? ` · pominięto ${out.skipped.length} (wymagają poprawek)` : ""}`);
+    }),
+    rejectsel: () => { const n = S.sel.inbox.size; if (!confirm(`Odrzucić ${n} ${n === 1 ? "szkic" : "szkiców"}? Przepisy z biblioteki się nie zmienią.`)) return;
+      guard(async () => { const out = await api("api/inbox/reject_many", { ids: [...S.sel.inbox] }); S.sel.inbox.clear(); applyInbox(out); toast(`Odrzucono: ${n}`); }); },
+    bscanest: () => guard(async () => { const out = await api("api/books/scan_estimate", { file: t.dataset.f }); S.books = out.books; S.bopen.add(t.dataset.f); render(); }),
+    bscan: () => {
+      const b = S.books.find(x => x.file === t.dataset.f), e = b.scan_estimate;
+      if (!confirm(`Zeskanować spis przepisów „${b.title}”? Tekst książki trafi do AI, ale wróci tylko lista tytułów.${e ? ` Szacowany koszt: ${usdTxt(e.usd)}.` : ""}`)) return;
+      guard(async () => { S.books = (await api("api/books/scan", { file: t.dataset.f })).books; S.bopen.add(t.dataset.f); render(); toast("Skan ruszył – działa w tle"); });
+    },
+    bimportsel: () => {
+      const selection = {}; for (const k of S.sel.books) { const [f, key] = k.split("\u0000"); (selection[f] ||= []).push(key); }
+      const n = S.sel.books.size, nb = Object.keys(selection).length;
+      if (!confirm(`Zaimportować ${n} zaznaczonych przepisów${nb > 1 ? ` z ${nb} książek` : ""}? AI przeczyta tylko fragmenty, w których są, a szkice trafią do „Do przejrzenia”.`)) return;
+      guard(async () => { S.books = (await api("api/books/import_selected", { selection })).books; S.sel.books.clear(); render(); toast("Import zaznaczonych ruszył – działa w tle"); });
+    },
     bcancel: () => guard(async () => { S.books = (await api("api/books/cancel", {})).books; render(); toast("Import zostanie wstrzymany po bieżącym fragmencie"); }),
     bdelete: () => { if (confirm(`Usunąć plik ${t.dataset.f} z folderu książek? Zaimportowane przepisy zostaną.`)) guard(async () => { S.books = (await api("api/books/delete", { file: t.dataset.f })).books; render(); }); },
     swap: () => swapSheet(+t.dataset.slot),
@@ -1525,6 +1600,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#modal
 
 document.addEventListener("input", e => {
   const t = e.target;
+  if (t.dataset.input === "fb-q" || t.dataset.input === "fi-q") { const kind = t.dataset.input.slice(0, 2); S[kind].q = t.value; const pos = t.selectionStart; render();
+    const el = $(`[data-input=${kind}-q]`); el.focus(); el.setSelectionRange(pos, pos); return; }
   if (t.dataset.input === "psearch") { S.psearch = t.value; const pos = t.selectionStart; render(); const s = $("[data-input=psearch]"); s.focus(); s.setSelectionRange(pos, pos); return; }
   if (t.dataset.input === "rprod") { if (!e.inputType || e.inputType === "insertReplacementText") addProdFilter(t, false); return; }
   if (t.dataset.input === "rsearch") { S.rsearch = t.value; const pos = t.selectionStart; render(); const s = $("[data-input=rsearch]"); s.focus(); s.setSelectionRange(pos, pos); return; }
@@ -1546,6 +1623,14 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.upload !== undefined && t.files[0]) { guard(() => uploadBook(t.files[0])); return; }
+  if (t.dataset.input === "fb-book") { S.fb.book = t.value; render(); return; }
+  if (t.dataset.sel) { const set = S.sel[t.dataset.sel]; t.checked ? set.add(t.dataset.k) : set.delete(t.dataset.k); render(); return; }
+  if (t.dataset.selall) {
+    const kind = t.dataset.selall, set = S.sel[kind];
+    const keys = kind === "inbox" ? inboxFiltered().map(d => d.id)
+      : S.books.filter(b => !S.fb.book || b.file === S.fb.book).flatMap(b => bookRows(b).filter(r => r.status === "new" || r.status === "rejected").map(r => selKey(b.file, r.key)));
+    keys.forEach(k => t.checked ? set.add(k) : set.delete(k)); render(); return;
+  }
   if (t.dataset.q === "image" && Q && t.files[0]) { shrinkImage(t.files[0]).then(d => { Q.image = d; renderQuick(); }).catch(err => toast(err.message, true)); return; }
   if (t.dataset.dslot && draft) { draft.slots = [...document.querySelectorAll("[data-dslot]:checked")].map(i => i.dataset.dslot); }
   if (t.dataset.d === "meal_prep" && draft) { draft.meal_prep = t.checked; renderEditor(); }
@@ -1567,7 +1652,10 @@ document.addEventListener("submit", e => {
   const inp = e.target.elements.text, text = inp.value.trim(); if (!text) return;
   guard(async () => { setPlan(await api(`api/plans/${S.week}/shopping`, { op: "add", text })); render(); $(".add input")?.focus(); });
 });
-document.addEventListener("toggle", e => { if (e.target.classList?.contains("bought")) S.boughtOpen = e.target.open; }, true);
+document.addEventListener("toggle", e => {
+  if (e.target.classList?.contains("bought")) S.boughtOpen = e.target.open;
+  if (e.target.classList?.contains("bk")) { const f = e.target.dataset.file; e.target.open ? S.bopen.add(f) : S.bopen.delete(f); }
+}, true);
 
 window.addEventListener("beforeunload", e => {
   const dirty = Object.keys(S.edits).some(id => isDirty(id, id === "settings" ? S.data.settings : S.data.profiles[id]));
