@@ -26,7 +26,7 @@ const S = {
   data: null, view: "dzis", week: null, weekSel: null, wday: null, nextPrep: null, plan: null, planWeek: null, day: null,
   open: new Set(), person: null, edits: {}, rfilter: "", rsearch: "", busy: false, lastPlanJson: "",
   stab: "osoby", mtab: {}, mperson: null,
-  rprods: [], rmode: "all", psearch: "", pdept: "", tr: null, trAt: 0, trModel: "import",
+  miseClosed: new Set(), rprods: [], rmode: "all", psearch: "", pdept: "", tr: null, trAt: 0, trModel: "import",
 };
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -392,7 +392,7 @@ function taskShort(x) {
 }
 function taskRow(x) {
   return `<div class="trow ${x.checked ? "done" : ""}">
-    <button class="check ${x.checked ? "on" : ""}" data-act="preptoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${x.checked ? "✓" : ""}</button>
+    <button class="check ${x.checked ? "on" : ""}" data-act="preptoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${CHECK}</button>
     <details><summary><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
       <small class="ta">${esc(taskShort(x))}</small></summary>
       <ol>${x.steps.map(st => `<li>${esc(st)}</li>`).join("")}</ol>
@@ -401,7 +401,7 @@ function taskRow(x) {
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function miseRow(x) {
   return `<div class="trow mise ${x.checked ? "done" : ""}">
-    <button class="check ${x.checked ? "on" : ""}" data-act="misetoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)}">${x.checked ? "✓" : ""}</button>
+    <button class="check ${x.checked ? "on" : ""}" data-act="misetoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)}">${CHECK}</button>
     <div class="mise-b"><div class="mise-h"><span class="tn">${x.meat ? "🥩" : "🔪"} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
       <ul>${x.cuts.map(c => `<li>${c.cut ? `<b class="cut">✂️ ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${x.cuts.length > 1 ? ` · ${esc(c.text)}` : ""}${cutSrc(c.source)}
         ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small></li>`).join("")}</ul></div></div>`;
@@ -420,12 +420,17 @@ function miseLists(p) {
   const pr = p.prep_mode === "weekly" ? p.prep : null;
   return pr ? [...(pr.sessions || []).map(s => s.mise || []), ...Object.values(pr.mise_day || {})] : Object.values(p.mise_days || {});
 }
+function doneLast(list, rowFn) {  // nieodhaczone na górze, odhaczone na dole pod separatorem
+  const todo = list.filter(x => !x.checked), done = list.filter(x => x.checked);
+  return todo.map(rowFn).join("") + (done.length ? `<div class="donesep">✓ Odhaczone (${done.length})</div>${done.map(rowFn).join("")}` : "");
+}
 function miseCard(list, title) {
   if (!list?.length) return "";
   const done = list.filter(x => x.checked).length, meat = list.some(x => x.meat) && list.some(x => !x.meat);
-  return `<details class="card misecard" ${done < list.length ? "open" : ""}><summary><span class="ico">🔪</span><div><b>${title}</b>
+  const key = "mise:" + list[0].id;  // karta nie zwija się sama – tylko gdy zwiniesz ją ręcznie
+  return `<details class="card misecard" data-key="${esc(key)}" ${S.miseClosed.has(key) ? "" : "open"}><summary><span class="ico">🔪</span><div><b>${title}</b>
     <small class="sub">${list.length} ${plural(list.length, "produkt", "produkty", "produktów")}${done ? ` · ${done}/${list.length} ✓` : ""} · pokrój wszystko naraz, potem gotuj</small></div>${CHEVRON}</summary>
-    ${meat ? `<p class="sub">Najpierw warzywa i owoce, mięso i ryby na końcu – na osobnej desce.</p>` : ""}${list.map(miseRow).join("")}</details>`;
+    ${meat ? `<p class="sub">Najpierw warzywa i owoce, mięso i ryby na końcu – na osobnej desce.</p>` : ""}${doneLast(list, miseRow)}</details>`;
 }
 function prepView(p) {
   return p.prep.sessions.map(ses => {
@@ -438,11 +443,11 @@ function prepView(p) {
     const pack = Object.keys(byDay).map(Number).sort((a, b) => a - b).map(d => `<div class="pack"><b>${esc(p.days[d].short)} ${shortDate(p.days[d].date)}</b><ul>
       ${byDay[d].map(c => { const parts = c.label.split(" · ");
         return `<li>${c.where === "freezer" ? "🧊" : "📦"} ${esc(parts[0])} <small class="sub">· ${esc(parts[2] || "")} · ${esc(c.who)}</small></li>`; }).join("")}</ul></div>`).join("");
-    const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${list.map(taskRow).join("")}</div>` : "";
+    const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${doneLast(list, taskRow)}</div>` : "";
     return `<div class="card prephead"><h2>🧑‍🍳 ${esc(ses.label)}</h2>
         <p>${sessionLine(ses)}</p><div class="bar"><i style="width:${ses.tasks.length ? done / ses.tasks.length * 100 : 0}%"></i></div>
         <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Stuknij zadanie, żeby zobaczyć kroki." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
-      ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${mise.map(miseRow).join("")}</div>` : ""}
+      ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${doneLast(mise, miseRow)}</div>` : ""}
       ${sec(n0 + 1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
       ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}
       <div class="card prepsec"><h3><span class="num">${n0 + (start.length ? 1 : 0) + (mid.length ? 1 : 0) + 1}</span> Pakowanie</h3>
@@ -1654,6 +1659,7 @@ document.addEventListener("submit", e => {
 });
 document.addEventListener("toggle", e => {
   if (e.target.classList?.contains("bought")) S.boughtOpen = e.target.open;
+  if (e.target.classList?.contains("misecard")) { const k = e.target.dataset.key; e.target.open ? S.miseClosed.delete(k) : S.miseClosed.add(k); }
   if (e.target.classList?.contains("bk")) { const f = e.target.dataset.file; e.target.open ? S.bopen.add(f) : S.bopen.delete(f); }
 }, true);
 

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.17.1
+- Meal prep: odhaczone zadania i produkty do krojenia przechodzą na dół listy (pod „✓ Odhaczone”), a karta krojenia w widoku dnia nie zwija się sama po odhaczeniu wszystkiego.
+- Checkboxy w meal prepie są kwadratowe i w pełni wypełnione także w Safari na iPadzie.
+
 ## 1.17.0
 - Zakładka Książki: przepisy każdej książki z etykietą stanu (W bibliotece / Do przejrzenia / Niezaimportowany / Odrzucony), filtry (szukaj, stan, książka) i zaznaczanie wielu przepisów z „Importuj zaznaczone” – AI czyta tylko fragmenty z wybranymi przepisami.
 - Tani „Skan spisu przepisów” (tylko tytuły) przed importem; „Importuj całość” bez zmian.
