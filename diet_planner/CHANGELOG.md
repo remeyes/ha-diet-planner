@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.20.0
+- Inne dodatki mogą zgłosić, że pozycja z listy zakupów została kupiona: `POST /api/v1/shopping/check` z `id` albo `ids` (opcjonalnie `checked: false` cofa odhaczenie, `by` – kto kupił). Zmianę od razu widać w panelu, w sensorze i w zdarzeniu `diet_planner_shopping_updated`.
+
 ## 1.19.0
 - Meal prep: przy każdym kroku etykieta ze składnikiem – ile na całą partię, jak pokrojony i z której miski (np. „cebula 250 g · kostka · miska Zupa krem · z kroku 1”). Składnik bez wzmianki w krokach jest w linijce „Przygotuj też”.
 - Lista krojenia: gdy ten sam produkt idzie do kilku dań, pokazuje podział na osobne miski z ilością dla każdego dania.
@@ -21,7 +24,7 @@
 - Meal prep: odhaczone zadania i produkty do krojenia przechodzą na dół listy (pod „✓ Odhaczone”), a karta krojenia w widoku dnia nie zwija się sama po odhaczeniu wszystkiego.
 - Checkboxy w meal prepie są kwadratowe i w pełni wypełnione także w Safari na iPadzie.
 
-## 1.17.0
+## 1.20.0
 - Zakładka Książki: przepisy każdej książki z etykietą stanu (W bibliotece / Do przejrzenia / Niezaimportowany / Odrzucony), filtry (szukaj, stan, książka) i zaznaczanie wielu przepisów z „Importuj zaznaczone” – AI czyta tylko fragmenty z wybranymi przepisami.
 - Tani „Skan spisu przepisów” (tylko tytuły) przed importem; „Importuj całość” bez zmian.
 - Do przejrzenia: filtry (szukaj, książka, posiłek, uwagi) oraz „Zatwierdź / Odrzuć zaznaczone”.

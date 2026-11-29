@@ -4,6 +4,7 @@ Lokalnie:        python3 app/server.py --dev [--port 8099] [--open]
 W dodatku HA:    DATA_DIR=/config python3 app/server.py --addon
 """
 import argparse
+import datetime
 import errno
 import hmac
 import ipaddress
@@ -38,6 +39,8 @@ STATIC = APP / "static"
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 HASSIO_NET = ipaddress.ip_network("172.30.32.0/23")   # wewnętrzna sieć Supervisora (inne dodatki)
 PUBLIC_API = "/api/v1/"                               # jedyne ścieżki dostępne dla innych dodatków
+PUBLIC_POST = {"/api/v1/shopping/check"}              # jedyny zapis z zewnątrz: „kupione”
+API_BY_DEFAULT = "Inny dodatek"                       # kto odhaczył, gdy dodatek nie podał `by`
 ADDON = False
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -132,8 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         if not ADDON or ip in INGRESS_IPS:
             return True
         if self._path().startswith(PUBLIC_API) and _in_hassio(ip):
-            if method != "GET":
-                self._send(405, {"error": "API tylko do odczytu"}, extra={"Allow": "GET"})
+            if method != "GET" and self._path() not in PUBLIC_POST:
+                self._send(405, {"error": "Tylko odczyt (zapis: POST /api/v1/shopping/check)"}, extra={"Allow": "GET"})
                 return False
             token = str(ai._options().get("shopping_api_token") or "")
             given = self.headers.get("Authorization", "")
@@ -251,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
                 fn = {"estimate": instructions_job.estimate, "start": instructions_job.start}.get(m.group(1))
                 return self._send(200, fn(choice) if fn else instructions_job.cancel())
             with storage.LOCK:
+                if p == "/api/v1/shopping/check":
+                    return self._v1_check(body)
                 m = re.match(r"^/api/inbox/(accept|accept_clean|accept_many|reject|reject_many|update)$", p)
                 if m:
                     return self._send(200, self._inbox(m.group(1), body))
@@ -295,6 +300,43 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
             self._send(500, {"error": str(e)})
+
+    def _v1_check(self, body):
+        """Inny dodatek zgłasza, że pozycje zostały kupione (`checked: true`, domyślnie) albo odznacza je.
+        Pozycje szukane w `week` albo w bieżącym i przyszłym tygodniu; stan już taki sam = bez zmian."""
+        ids = body.get("ids") if isinstance(body.get("ids"), list) else [body.get("id")]
+        ids = [str(i) for i in ids if i not in (None, "")][:500]
+        if not ids:
+            raise ValueError("Podaj `id` albo `ids`")
+        checked = body.get("checked", True)
+        if not isinstance(checked, bool):
+            raise ValueError("`checked` musi być true albo false")
+        by = str(body.get("by") or self._user() or API_BY_DEFAULT)[:60]
+        week = body.get("week")
+        if week and not storage.WEEK_RE.match(str(week)):
+            raise ValueError("Nieprawidłowy tydzień (RRRR-Wtt)")
+        today = datetime.date.today()
+        weeks = [week] if week else [planner.current_week(today),
+                                     planner.current_week(today + datetime.timedelta(days=7))]
+        plans = {w: storage.load_plan(w) for w in weeks}
+        updated, unchanged, missing, dirty = [], [], [], set()
+        for iid in ids:
+            w = next((w for w, pl in plans.items() if pl and any(i["id"] == iid for i in pl["shopping"]["items"])), None)
+            if not w:
+                missing.append(iid)
+                continue
+            item = next(i for i in plans[w]["shopping"]["items"] if i["id"] == iid)
+            if bool(item.get("checked")) == checked:
+                unchanged.append({"id": iid, "week": w, "checked": checked})
+                continue
+            planner.shopping_op(plans[w], "toggle", {"id": iid, "checked": checked}, by)
+            updated.append({"id": iid, "week": w, "checked": checked})
+            dirty.add(w)
+        for w in dirty:
+            save_plan(plans[w])
+        if not updated and not unchanged:
+            return self._send(404, {"error": "Nie znaleziono pozycji", "not_found": missing})
+        return self._send(200, {"updated": updated, "unchanged": unchanged, "not_found": missing})
 
     def _books(self, action, body):
         name = body.get("file") or ""

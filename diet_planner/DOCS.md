@@ -147,7 +147,7 @@ recorder:
 
 ## Lista zakupów dla innych dodatków
 
-Dodatki, które zbierają zakupy z wielu źródeł (agregatory list zakupów), mogą pobierać listę z Diet Plannera przez wewnętrzne API – **tylko do odczytu**, dostępne wyłącznie w wewnętrznej sieci Home Assistant (nie z sieci domowej ani z internetu). Reszta aplikacji nadal działa tylko przez panel HA.
+Dodatki, które zbierają zakupy z wielu źródeł (agregatory list zakupów), mogą pobierać listę z Diet Plannera przez wewnętrzne API i zgłaszać, że coś zostało kupione. API działa wyłącznie w wewnętrznej sieci Home Assistant (nie z sieci domowej ani z internetu). Reszta aplikacji nadal działa tylko przez panel HA.
 
 **Adres:** `http://4568a350-diet-planner:8099/api/v1/shopping` (bieżący i przyszły tydzień) albo `…/api/v1/shopping?week=2026-W49` (jeden tydzień, `404` gdy brak planu).
 
@@ -176,7 +176,22 @@ Odpowiedź (format `version: 1` – nowe pola mogą dochodzić, istniejące się
 - `checked` – kupione (odhaczone w panelu); `custom` – pozycja dopisana ręcznie.
 - `id` pozycji jest stały w obrębie tygodnia.
 
-**Token (opcjonalnie):** w **Konfiguracji** dodatku wpisz `shopping_api_token`. Wtedy żądania z innych dodatków muszą mieć nagłówek `Authorization: Bearer <token>` (inaczej `401`).
+**Zgłoszenie zakupu:** `POST http://4568a350-diet-planner:8099/api/v1/shopping/check` z treścią JSON:
+
+```bash
+curl -s -X POST http://4568a350-diet-planner:8099/api/v1/shopping/check \
+  -H 'Content-Type: application/json' \
+  -d '{"ids": ["jajka", "chleb żytni razowy"], "by": "Moja lista zakupów"}'
+```
+
+- `id` (jedna pozycja) albo `ids` (lista) – `id` pozycji z odpowiedzi `GET`.
+- `checked` – `true` = kupione (domyślnie), `false` = cofnij odhaczenie.
+- `week` – opcjonalnie; bez niego pozycja jest szukana w bieżącym, a potem w przyszłym tygodniu.
+- `by` – opcjonalnie, kto kupił (widać w panelu i w `checked_by`); domyślnie „Inny dodatek”.
+
+Odpowiedź: `{"updated": [{"id", "week", "checked"}], "unchanged": [...], "not_found": [...]}`. Pozycja już w tym stanie trafia do `unchanged` (nie nadpisuje, kto i kiedy ją odhaczył). Gdy nie znaleziono żadnej pozycji – `404`. Zakup kupuje całą potrzebną ilość, tak jak odhaczenie w panelu. Zmiana od razu odświeża sensor i wysyła zdarzenie `diet_planner_shopping_updated`. Inne zmiany listy (dopisywanie, usuwanie) są możliwe tylko w panelu.
+
+**Token (opcjonalnie):** w **Konfiguracji** dodatku wpisz `shopping_api_token`. Wtedy żądania z innych dodatków (odczyt i zgłoszenia zakupu) muszą mieć nagłówek `Authorization: Bearer <token>` (inaczej `401`).
 
 **Zdarzenie po zmianie:** po każdej zmianie listy (odhaczenie, dopisanie, nowy plan) dodatek wysyła w HA zdarzenie `diet_planner_shopping_updated` z danymi `week`, `total`, `remaining`, `weeks`, `updated_at`, `url`. Wysyłane jest też raz po starcie dodatku. Agregator może na nie reagować zamiast odpytywać API, np. w automatyzacji:
 
