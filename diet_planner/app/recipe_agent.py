@@ -49,11 +49,19 @@ i wykończenie na świeżo w dniu posiłku:
 - Danie robione w całości na świeżo (np. jajecznica, owoc, jogurt) – pusta lista `components`, kroki w `on_day`.
 
 Przygotowanie składników (`mise`) – aplikacja zbiera je z kilku dań i każe zrobić NA POCZĄTKU gotowania, raz dla
-wszystkich (np. cała cebula na trzy dania naraz). Lista pozycji: `product` – DOKŁADNA nazwa składnika przepisu,
-`action` – krótko, w trybie rozkazującym, z rodzajem cięcia wziętym z kroków, np. „obierz i pokrój w kostkę”,
-„pokrój w piórka”, „posiekaj drobno”, „zetrzyj na tarce o grubych oczkach”, „umyj i pokrój w plastry”,
-„pokrój w kostkę 2 cm”, „umyj i osusz”. Tylko składniki, które trzeba umyć, obrać, pokroić, posiekać lub zetrzeć.
-NIE wpisuj: odmierzania, odsączania puszek, mrożonek, kasz, ryżu, makaronu, nabiału i produktów gotowych do użycia.
+wszystkich (np. cała cebula na trzy dania naraz), a przy każdym składniku pokazuje, JAK ma być pokrojony – żeby
+gotujący nie pomylił się (np. kostka zamiast plastrów). Lista pozycji:
+- `product` – DOKŁADNA nazwa składnika przepisu,
+- `action` – pełna czynność w trybie rozkazującym, np. „obierz i pokrój w kostkę 1 cm”, „umyj, usuń gniazdo
+  nasienne i pokrój w paski 0,5 cm”, „zetrzyj na tarce o grubych oczkach”, „umyj i osusz”,
+- `cut` – ZAWSZE kształt i rozmiar, krótko, tak żeby dało się sprawdzić na desce: „kostka 1 cm”, „kostka 2 cm”,
+  „drobna kostka 0,5 cm”, „paski 0,5 cm”, „plastry 3 mm”, „półplastry 5 mm”, „piórka”, „krążki 5 mm”,
+  „słupki 1 × 5 cm”, „cząstki (8 z owocu)”, „posiekane drobno”, „starte (grube oczka)”, „w całości”. Rozmiar dobierz
+  do dania i czasu obróbki (do szybkiego smażenia mniejszy, do pieczenia i duszenia większy) i trzymaj się kroków
+  przepisu. Nigdy samo „pokrój”. Dla składnika tylko do umycia – „w całości”.
+Kroki (`steps`) mają używać tego samego rodzaju i rozmiaru cięcia co `cut`.
+Tylko składniki, które trzeba umyć, obrać, pokroić, posiekać lub zetrzeć. NIE wpisuj: odmierzania, odsączania puszek,
+mrożonek, kasz, ryżu, makaronu, nabiału i produktów gotowych do użycia.
 Pusta lista, gdy nic nie trzeba przygotować."""
 
 
@@ -112,9 +120,10 @@ PREP_PROPS = {"prep_plan": {"type": "object", "additionalProperties": False, "re
                                            "properties": {"minutes": {"type": "integer"},
                                                           "steps": {"type": "array", "items": {"type": "string"}}}}}}}
 MISE_PROPS = {"mise": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                                                  "required": ["product", "action"],
+                                                  "required": ["product", "action", "cut"],
                                                   "properties": {"product": {"type": "string"},
-                                                                 "action": {"type": "string"}}}}}
+                                                                 "action": {"type": "string"},
+                                                                 "cut": {"type": "string"}}}}}
 
 SERVING_PROPS = {"serving_mode": {"type": "string", "enum": ["shared", "pieces", "individual"]},
                  "unit": {"type": "string"}, "units_per_portion": {"type": "number"}}

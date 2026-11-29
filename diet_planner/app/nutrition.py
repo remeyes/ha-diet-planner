@@ -215,8 +215,13 @@ _MISE_PEEL = ("banan", "kiwi", "cebul", "czosn", "marchew", "ziemniak", "batat",
 _MISE_CLEAN = ("pieczark", "grzyb", "boczniak")
 
 
+def _clean_text(v, size):
+    v = re.sub(r"\s+", " ", str(v or "")).strip().rstrip(".")[:size]
+    return v[:1].lower() + v[1:]
+
+
 def clean_mise(raw, recipe):
-    """Normalizuje listę `mise` (składnik → czynność). None, gdy wejście nie jest listą."""
+    """Normalizuje listę `mise` (składnik → czynność i rodzaj cięcia). None, gdy wejście nie jest listą."""
     if not isinstance(raw, list):
         return None
     names = {i["product"] for i in recipe.get("ingredients", [])}
@@ -224,11 +229,89 @@ def clean_mise(raw, recipe):
     for x in raw:
         if not isinstance(x, dict):
             continue
-        p, a = x.get("product"), re.sub(r"\s+", " ", str(x.get("action") or "")).strip().rstrip(".")[:60]
+        p, a = x.get("product"), _clean_text(x.get("action"), 60)
         if p in names and p not in seen and a:
             seen.add(p)
-            out.append({"product": p, "action": a[0].lower() + a[1:]})
+            it = {"product": p, "action": a}
+            if "cut" in x:
+                it["cut"] = _clean_text(x.get("cut"), 40)
+            out.append(it)
     return out
+
+
+# --- Rodzaj cięcia odczytany z kroków przepisu (zanim zrobi to agent) ---
+_CUTS = (  # (rdzeń w tekście, etykieta, rodzaj: f = „kostka”, p = liczba mnoga)
+    ("półplastr", "półplastry", "p"), ("półplasterk", "półplastry", "p"), ("plasterk", "plastry", "p"), ("plaster", "plastry", "p"),
+    ("plastr", "plastry", "p"),
+    ("kostk", "kostka", "f"), ("kosteczk", "kostka", "f"), ("pask", "paski", "p"), ("piórk", "piórka", "p"),
+    ("krążk", "krążki", "p"), ("krążek", "krążki", "p"), ("słupk", "słupki", "p"), ("cząstk", "cząstki", "p"),
+    ("ćwiartk", "ćwiartki", "p"), ("kawałk", "kawałki", "p"), ("kawałeczk", "małe kawałki", "p"),
+    ("na połówk", "połówki", "p"), ("na pół", "połówki", "p"), ("zapałk", "zapałki", "p"), ("julienne", "zapałki", "p"),
+    ("posiekaj", "posiekane", "x"), ("posiekać", "posiekane", "x"), ("zetrzyj", "starte na tarce", "x"),
+    ("zetrzeć", "starte na tarce", "x"), ("na tarce", "starte na tarce", "x"),
+)
+_ADJ = {"cienk": ("cienka", "cienkie"), "grub": ("gruba", "grube"), "drobn": ("drobna", "drobne"),
+        "duż": ("duża", "duże"), "mał": ("mała", "małe"), "średni": ("średnia", "średnie"),
+        "większ": ("większa", "większe"), "krótk": ("krótka", "krótkie"), "dług": ("długa", "długie"), "mniejsz": ("mniejsza", "mniejsze")}
+_PRE_CUTS = ("połówki", "ćwiartki")
+_PREP_BEFORE = re.compile(r"\b(?:w|we|na)\s+(?:\S+\s+){0,2}$")
+_SIZE = re.compile(r"(\d+(?:[,.]\d+)?(?:\s*[–-]\s*\d+(?:[,.]\d+)?)?)\s*(cm|mm)\b")
+
+
+def _stem(product):
+    w = re.split(r"[\s/(]+", product.lower().strip())[0]
+    return w[:max(4, len(w) - 2)] if len(w) > 4 else w
+
+
+def _cut_label(frag):
+    """Etykieta cięcia z fragmentu zdania, np. „w drobną kostkę 1 cm” → „drobna kostka 1 cm”."""
+    low = frag.lower()
+    found = []
+    for stem, label, kind in _CUTS:
+        i = low.find(stem)
+        # kształt tylko w konstrukcji „w kostkę”, „na cienkie plasterki” – nie „posyp posiekanym koperkiem”
+        if i >= 0 and kind in "fp" and not stem.startswith("na ") and not _PREP_BEFORE.search(low[max(0, i - 30):i]):
+            i = -1
+        if i >= 0 and label not in [f[1] for f in found]:
+            found.append((i, label, kind))
+    if not found:
+        return None
+    found.sort()
+    labels = []
+    for i, label, kind in found:
+        before = low[max(0, i - 14):i].split()
+        adj = next((v for k, v in _ADJ.items() if before and before[-1].startswith(k)), None)
+        if label == "posiekane" and re.search(r"\bdrobno\b", low):
+            label = "posiekane drobno"
+        elif label == "starte na tarce":
+            label += " (grube oczka)" if "grub" in low else " (drobne oczka)" if "drobn" in low else ""
+        elif adj and kind in "fp":
+            label = f"{adj[0] if kind == 'f' else adj[1]} {label}"
+        labels.append(label)
+    out = labels[0] if len(labels) == 1 or " lub " not in low else " lub ".join(labels[:2])
+    m = _SIZE.search(low)
+    return f"{out} {m.group(1).replace('.', ',')} {m.group(2)}" if m else out
+
+
+def cuts_from_steps(recipe, products):
+    """{produkt: etykieta cięcia} odczytane z kroków przepisu. Fragment bez nazwy produktu („pokrój ją w kostkę”)
+    dotyczy ostatnio wymienionego w tym samym zdaniu."""
+    want = set(products)
+    stems = {p: _stem(p) for p in dict.fromkeys(list(products) + [i["product"] for i in recipe.get("ingredients", [])])}
+    out = {}
+    for step in steps_list(recipe):
+        for sentence in re.split(r"[.;!?]\s*", step):
+            last = []
+            for frag in re.split(r",\s*|\s+a\s+(?=\w)", sentence):
+                low = frag.lower()
+                named = [p for p, st in stems.items() if st and st in low]
+                label = _cut_label(frag)
+                for p in (named or last) if label else ():
+                    if p not in out or out[p] in _PRE_CUTS:  # „przekrój na pół…, pokrój w plasterki” → plasterki
+                        out[p] = label
+                if named:
+                    last = named
+    return {p: c for p, c in out.items() if p in want}
 
 
 def _mise_guess(name, prod):
@@ -249,36 +332,51 @@ def _mise_guess(name, prod):
 
 
 def mise_of(recipe, prods):
-    """Co przygotować przed gotowaniem: {"items": [{product, action}], "auto"}. Bez pola od agenta –
-    zgadujemy po dziale produktu (warzywa, owoce, mięso i ryby; bez mrożonek i puszek)."""
+    """Co przygotować przed gotowaniem: {"items": [{product, action, cut, source}], "auto"}.
+    `source`: "ai" (pole od agenta z rodzajem cięcia), "steps" (cięcie odczytane z kroków),
+    "guess" (tylko ogólna czynność). Bez pola od agenta zgadujemy po dziale produktu (warzywa, owoce, mięso i ryby;
+    bez mrożonek i puszek)."""
     m = clean_mise(recipe.get("mise"), recipe)
-    if m is not None:
-        return {"items": m, "auto": False}
-    items, seen = [], set()
-    for i in recipe.get("ingredients", []):
-        p = i["product"]
-        a = None if p in seen else _mise_guess(p, prods.get(p) or {})
-        if a:
-            seen.add(p)
-            items.append({"product": p, "action": a})
-    return {"items": items, "auto": True}
+    auto = m is None
+    if auto:
+        m, seen = [], set()
+        for i in recipe.get("ingredients", []):
+            p = i["product"]
+            a = None if p in seen else _mise_guess(p, prods.get(p) or {})
+            if a:
+                seen.add(p)
+                m.append({"product": p, "action": a})
+    need = [x["product"] for x in m if not x.get("cut")]
+    from_steps = cuts_from_steps(recipe, need) if need else {}
+    items = []
+    for x in m:
+        if x.get("cut"):
+            items.append({**x, "source": "ai"})
+        elif x["product"] in from_steps:
+            items.append({**x, "cut": from_steps[x["product"]], "source": "steps"})
+        else:
+            items.append({**x, "cut": "", "source": "guess"})
+    return {"items": items, "auto": auto}
 
 
 def needs_mise(recipe):
-    return clean_mise(recipe.get("mise"), recipe) is None
+    """Brak pola od agenta albo stare pole bez rodzaju cięcia."""
+    m = clean_mise(recipe.get("mise"), recipe)
+    return m is None or any("cut" not in x for x in m)
 
 
 def mise_text(items):
-    """Lista `mise` jako tekst do edytora: „produkt: czynność” w linii."""
-    return "\n".join(f"{x['product']}: {x['action']}" for x in items or [])
+    """Lista `mise` jako tekst do edytora: „produkt: czynność | cięcie” w linii."""
+    return "\n".join(f"{x['product']}: {x['action']}" + (f" | {x['cut']}" if x.get("cut") else "") for x in items or [])
 
 
 def parse_mise_text(text):
     out = []
     for line in str(text or "").splitlines():
         if ":" in line:
-            p, a = line.split(":", 1)
-            out.append({"product": p.strip().lower(), "action": a.strip()})
+            p, rest = line.split(":", 1)
+            a, bar, c = rest.partition("|")
+            out.append({"product": p.strip().lower(), "action": a.strip(), **({"cut": c.strip()} if bar else {})})
     return out
 
 

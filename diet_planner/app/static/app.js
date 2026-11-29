@@ -345,7 +345,7 @@ function mealBody(p, day, m, si, key, r, prep) {
     const seg = `<div class="seg small">${p.persons.map(pe => `<button class="${who === pe.id ? "active" : ""}" data-act="mperson" data-id="${pe.id}">${esc(pe.name)}${sp ? ` <small>${sp.mode === "shared" ? sp.parts[pe.id] + "/" + sp.total_parts : sp.counts[pe.id] + " szt."}</small>` : ""}</button>`).join("")}
       ${hasAll ? `<button class="${who === "all" ? "active" : ""}" data-act="mperson" data-id="all">${isCook ? `Całość na ${days} dni` : "Całość"}</button>` : ""}</div>`;
     const rows = r.ingredients.map(i => { const k = i.product, g = who === "all" ? totOf(k) : (m.portions[who] || {})[k] || 0;
-      return `<li><span>${esc(k)}</span><b>${who !== "all" && sp ? "≈ " : ""}${amountText(P[k], Math.round(g))}</b></li>`; }).join("");
+      return `<li><span>${esc(k)}${cutTag(r, k)}</span><b>${who !== "all" && sp ? "≈ " : ""}${amountText(P[k], Math.round(g))}</b></li>`; }).join("");
     const n = who === "all" ? null : m.nutrition[who] || [0, 0, 0, 0];
     inner = `${splitBanner(p, m, si, isCook)}${seg}<ul class="portion">${rows}</ul>
       ${n ? `<p class="sub">${fmt(n[0])} kcal · białko ${Math.round(n[1])} g · węglowodany ${Math.round(n[2])} g · tłuszcze ${Math.round(n[3])} g</p>` : ""}`;
@@ -354,8 +354,8 @@ function mealBody(p, day, m, si, key, r, prep) {
     const freshBox = fr && (fr.from_fridge.length || fr.from_freezer.length) ? `<div class="freshbox"><b>⚡ Dziś na świeżo · ok. ${fr.minutes} min</b>
       <p class="sub">Z lodówki: ${esc([...fr.from_fridge, ...fr.from_freezer].join(", "))}${fr.from_freezer.length ? " (rozmrożone)" : ""}</p>
       <ol>${fr.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>` : "";
-    const miseNote = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))))
-      ? `<p class="sub misenote">🔪 Krojenie i przygotowanie składników robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} – lista „Najpierw przygotuj składniki”.</p>` : "";
+    const inMise = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))));
+    const miseNote = cutBox(r, inMise ? `Krojenie robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} (lista „Najpierw przygotuj składniki”) – sprawdź przed wrzuceniem.` : "");
     inner = `${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}<p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
   } else {
     inner = `<div class="tscroll"><table class="ing"><thead><tr><th></th>${p.persons.map(pe => `<th>${esc(pe.name)}</th>`).join("")}</tr></thead><tbody>
@@ -366,6 +366,7 @@ function mealBody(p, day, m, si, key, r, prep) {
   return `<div class="meal-body">${tabs}<div class="mpanel">${inner}</div>
     <div class="row mactions"><button class="btn small" data-act="swap" data-slot="${si}">↻ Zamień danie</button>
     <button class="btn small" data-act="quick" data-slot="${si}">⚡ Z tego, co mam</button>
+    <button class="btn small" data-act="move" data-slot="${si}">⇄ Inny dzień</button>
     <button class="btn small ghost" data-act="recipe" data-id="${esc(r.id)}">Przepis</button><span class="spacer"></span>${rateHtml(r)}</div></div>`;
 }
 function planMenu() {
@@ -401,7 +402,18 @@ function miseRow(x) {
   return `<div class="trow mise ${x.checked ? "done" : ""}">
     <button class="check ${x.checked ? "on" : ""}" data-act="misetoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)}">${x.checked ? "✓" : ""}</button>
     <div class="mise-b"><div class="mise-h"><span class="tn">${x.meat ? "🥩" : "🔪"} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
-      <ul>${x.cuts.map(c => `<li>${x.cuts.length > 1 ? `<b>${esc(c.text)}</b> ` : ""}${esc(c.action)}${x.auto ? ' <small class="sub" title="Zgadnięte po rodzaju produktu – dokładny sposób krojenia uzupełni zadanie AI w Ustawieniach">(ogólnie)</small>' : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small></li>`).join("")}</ul></div></div>`;
+      <ul>${x.cuts.map(c => `<li>${c.cut ? `<b class="cut">✂️ ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${x.cuts.length > 1 ? ` · ${esc(c.text)}` : ""}${cutSrc(c.source)}
+        ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small></li>`).join("")}</ul></div></div>`;
+}
+const CUT_SRC = { steps: ["z kroków", "Odczytane z kroków przepisu – dokładny rozmiar uzupełni zadanie AI w Ustawieniach"],
+  guess: ["bez opisu w przepisie", "Przepis nie mówi, jak kroić – uzupełni to zadanie AI w Ustawieniach → Instrukcje, porcjowanie i meal prep"] };
+function cutSrc(src) { const x = CUT_SRC[src]; return x ? ` <small class="sub" title="${esc(x[1])}">(${x[0]})</small>` : ""; }
+function cutOf(r, product) { return (r?.mise_view || []).find(x => x.product === product); }
+function cutTag(r, product) { const c = cutOf(r, product); return c?.cut ? ` <small class="cuttag" title="${esc(c.action)}">✂️ ${esc(c.cut)}</small>` : ""; }
+function cutBox(r, note = "") {
+  const items = (r?.mise_view || []); if (!items.length) return "";
+  return `<div class="cutbox"><b>✂️ Jak pokroić</b>${note ? `<p class="sub">${note}</p>` : ""}<ul>${items.map(x =>
+    `<li><span>${esc(x.product)}</span> – ${x.cut ? `<b>${esc(x.cut)}</b>` : `<b>${esc(x.action)}</b>`}${cutSrc(x.source)}${x.cut && x.action ? `<br><small class="sub">${esc(x.action)}</small>` : ""}</li>`).join("")}</ul></div>`;
 }
 function miseLists(p) {
   const pr = p.prep_mode === "weekly" ? p.prep : null;
@@ -488,6 +500,24 @@ function swapSheet(si) {
       </button>`).join("")}</div>`);
 }
 
+
+/* ---------- Przeniesienie na inny dzień ---------- */
+let MV = null;
+function moveSheet(si, mode) {
+  MV = { slot: si, mode: mode || "swap" };
+  const p = S.plan, m = p.days[S.day].meals[si], slot = p.slots[si], copy = MV.mode === "copy";
+  const days = p.days.map((d, di) => ({ d, di })).filter(x => x.di !== S.day);
+  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Inny dzień: ${esc(slot.name)}</h2>
+    <p class="sub">${esc(p.days[S.day].name)}: <b>${esc(niceName(m.name))}</b>.
+      ${copy ? "Wybrany dzień dostanie to samo danie, ten dzień zostaje bez zmian." : "Danie zamieni się miejscami z tym, co jest w wybranym dniu."}
+      Porcje i lista zakupów przeliczą się same.</p>
+    ${m.batch ? `<p class="sub">To danie jest na zapas (${m.batch.map(x => p.days[x].short).join(" + ")}) – ${copy ? "kopia będzie gotowana osobno" : "ten dzień wypadnie z meal prepu"}.</p>` : ""}
+    <div class="row"><button class="btn small ${copy ? "" : "primary"}" data-act="movemode" data-mode="swap">⇄ Zamień dni</button>
+      <button class="btn small ${copy ? "primary" : ""}" data-act="movemode" data-mode="copy">⧉ Kopiuj</button></div>
+    <div class="pick">${days.map(({ d, di }) => { const o = d.meals[si];
+      return `<button data-act="domove" data-to="${di}"><b>${esc(d.name)}</b>${o.batch ? ' <span class="chip">na zapas</span>' : ""}<br>
+        <small>Teraz: ${esc(niceName(o.name))}</small></button>`; }).join("")}</div>`);
+}
 
 /* ---------- Szybki zamiennik ---------- */
 let Q = null;
@@ -889,7 +919,7 @@ function macroTable(r) {
   const fibCell = (m) => m.fibMissing.length ? (m.fib ? `≥${g1(m.fib)}` : "–") : g1(m.fib);
   return `<div class="tscroll"><table class="ing macro"><thead><tr><th>Składnik</th><th>Ilość</th><th>kcal</th><th title="Białko">B</th><th title="Węglowodany">W</th><th title="Tłuszcze">T</th><th title="Błonnik">Bł</th></tr></thead><tbody>
     ${r.ingredients.map(i => { const m = macroOf({ [i.product]: i.grams }); const est = P[i.product]?.estimated || P[i.product]?.fiber_estimated;
-      return `<tr><td><button type="button" class="plink" data-act="product" data-name="${esc(i.product)}" title="Pokaż produkt i inne przepisy z nim">${esc(i.product)}</button>${est ? ' <small class="sub" title="Wartości szacunkowe">~</small>' : ""}</td><td>${amountText(P[i.product], i.grams)}</td><td>${fmt(m.kcal)}</td><td>${g1(m.p)}</td><td>${g1(m.c)}</td><td>${g1(m.f)}</td><td>${fibCell(m)}</td></tr>`; }).join("")}
+      return `<tr><td><button type="button" class="plink" data-act="product" data-name="${esc(i.product)}" title="Pokaż produkt i inne przepisy z nim">${esc(i.product)}</button>${est ? ' <small class="sub" title="Wartości szacunkowe">~</small>' : ""}${cutTag(r, i.product)}</td><td>${amountText(P[i.product], i.grams)}</td><td>${fmt(m.kcal)}</td><td>${g1(m.p)}</td><td>${g1(m.c)}</td><td>${g1(m.f)}</td><td>${fibCell(m)}</td></tr>`; }).join("")}
     <tr class="sum"><td><b>Razem</b></td><td><b>${fmt(grams)} g</b></td><td><b>${fmt(tot.kcal)}</b></td><td><b>${g1(tot.p)}</b></td><td><b>${g1(tot.c)}</b></td><td><b>${g1(tot.f)}</b></td><td><b>${fibCell(tot)}</b></td></tr>
     <tr class="per100"><td>na 100 g</td><td></td><td>${fmt(tot.kcal / grams * 100)}</td><td>${g1(tot.p / grams * 100)}</td><td>${g1(tot.c / grams * 100)}</td><td>${g1(tot.f / grams * 100)}</td><td>${tot.fibMissing.length ? "–" : g1(tot.fib / grams * 100)}</td></tr>
     </tbody></table></div>${splitBar(tot)}
@@ -905,6 +935,7 @@ function recipeSheet(id) {
     <p class="sub">Gramatury bazowe – w planie są automatycznie skalowane do kalorii każdej osoby.${r.nutrition?.estimated_products?.length ? ` Szacunkowe wartości: ${esc(r.nutrition.estimated_products.join(", "))}.` : ""}</p>
     ${servingLine(r)}
     ${macroTable(r)}
+    ${cutBox(r)}
     ${instructionsHtml(r)}
     ${prepPlanHtml(r)}
     <div class="row"><button class="btn" data-act="editrecipe" data-id="${esc(r.id)}">Edytuj</button>${rateHtml(r)}<span class="spacer"></span>
@@ -918,7 +949,8 @@ function recipeEditor(r) {
   draft.prep_notes = textList(draft.prep_notes).join("\n");
   draft.storage = draft.storage || "";
   draft.__hadMise = Array.isArray(draft.mise);
-  draft.mise = (Array.isArray(draft.mise) ? draft.mise : []).map(x => `${x.product}: ${x.action}`).join("\n");
+  draft.mise = (Array.isArray(draft.mise) ? draft.mise : []).map(x => `${x.product}: ${x.action}${x.cut ? ` | ${x.cut}` : ""}`).join("\n");
+  delete draft.mise_view;
   const sv0 = servingOf(draft);
   draft.serving = { mode: sv0.mode, unit: sv0.unit || "", units_per_portion: sv0.units_per_portion || "" };
   draft.__svAuto = sv0.auto ? sv0.mode : null;
@@ -944,8 +976,8 @@ function renderEditor() {
     <div id="prodform"></div>
     <label class="l" style="margin-top:14px">🔥 Przed gotowaniem <small class="sub">– jedna uwaga w linii, np. „Rozgrzej piekarnik do 200°C”</small></label>
     <textarea data-d="prep_notes" rows="3" placeholder="Rozgrzej piekarnik do 200°C (góra–dół)&#10;Wyłóż blachę papierem do pieczenia">${esc(draft.prep_notes)}</textarea>
-    <label class="l" style="margin-top:14px">🔪 Przygotowanie składników <small class="sub">– „produkt: czynność” w linii; aplikacja sumuje je z innych dań i każe zrobić na początku gotowania</small></label>
-    <textarea data-d="mise" rows="3" placeholder="cebula: obierz i pokrój w kostkę&#10;papryka czerwona: umyj i pokrój w paski">${esc(draft.mise)}</textarea>
+    <label class="l" style="margin-top:14px">🔪 Przygotowanie składników <small class="sub">– „produkt: czynność | jak pokroić” w linii; aplikacja sumuje je z innych dań i każe zrobić na początku gotowania</small></label>
+    <textarea data-d="mise" rows="3" placeholder="cebula: obierz i pokrój w kostkę | kostka 1 cm&#10;papryka czerwona: umyj, usuń gniazdo i pokrój | paski 0,5 cm">${esc(draft.mise)}</textarea>
     <label class="l" style="margin-top:14px">Przygotowanie krok po kroku <small class="sub">– jeden krok w linii, bez gramatur</small></label>
     <textarea data-d="steps" rows="8" placeholder="Pokrój cebulę w kostkę.&#10;Zeszklij ją na średnim ogniu, ok. 3 min.">${esc(draft.steps)}</textarea>
     ${draft.meal_prep ? `<label class="l" style="margin-top:14px">🧊 Przechowywanie i odgrzewanie</label>
@@ -1313,6 +1345,11 @@ document.addEventListener("click", e => {
     bcancel: () => guard(async () => { S.books = (await api("api/books/cancel", {})).books; render(); toast("Import zostanie wstrzymany po bieżącym fragmencie"); }),
     bdelete: () => { if (confirm(`Usunąć plik ${t.dataset.f} z folderu książek? Zaimportowane przepisy zostaną.`)) guard(async () => { S.books = (await api("api/books/delete", { file: t.dataset.f })).books; render(); }); },
     swap: () => swapSheet(+t.dataset.slot),
+    move: () => moveSheet(+t.dataset.slot),
+    movemode: () => moveSheet(MV.slot, t.dataset.mode),
+    domove: () => guard(async () => {
+      setPlan(await api(`api/plans/${S.week}/move`, { day: S.day, slot: MV.slot, to_day: +t.dataset.to, mode: MV.mode }));
+      closeModal(); render(); toast(MV.mode === "copy" ? "Danie skopiowane" : "Dania zamienione między dniami"); }),
     quick: () => quickSheet(+t.dataset.slot),
     qsearch: () => quickSearch(),
     qnoimg: () => { Q.image = null; renderQuick(); },

@@ -64,7 +64,7 @@ def state():
         "persons": [{"id": p["id"], "name": p["name"], "target": planner.target(p)} for p in ppl],
         "settings": mdfields.public(mdfields.parse(storage.settings_file().read_text(encoding="utf-8"))),
         "products": storage.products(),
-        "recipes": storage.recipes(),
+        "recipes": recipes_view(),
         "weeks": storage.list_weeks(),
         "current_week": planner.current_week(),
         "prep_mode_default": planner.prep_mode_default(planner.settings()),
@@ -73,6 +73,13 @@ def state():
         "inbox_count": len(recipe_agent.inbox()),
         "product_suggestions": translate_job.suggestions(),
     }
+
+
+def recipes_view(items=None):
+    """Przepisy do interfejsu: z policzonym `mise_view` (co i jak pokroić – z pola agenta, z kroków albo ogólnie).
+    Tylko w odpowiedzi – zapis przepisu bierze wyłącznie wymienione pola."""
+    prods = nutrition.products_map()
+    return [{**r, "mise_view": nutrition.mise_of(r, prods)["items"]} for r in (storage.recipes() if items is None else items)]
 
 
 def save_plan(plan):
@@ -147,6 +154,9 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 with storage.LOCK:
                     plan = storage.load_plan(m.group(1))
+                    if plan is not None and planner.mise_stale(plan):  # np. agent uzupełnił sposób krojenia
+                        plan = planner.rebuild(plan)
+                        storage.save_plan(plan, planner.to_markdown(plan))
                 if plan is None:
                     return self._send(404, {"error": "Brak planu na ten tydzień"})
                 if m.group(2):
@@ -198,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, ai_info())
             if p == "/api/products/fiber":
                 n = nutrition.fill_fiber()
-                return self._send(200, {"filled": n, "products": storage.products(), "recipes": storage.recipes()})
+                return self._send(200, {"filled": n, "products": storage.products(), "recipes": recipes_view()})
             if p == "/api/translate/retry":
                 return self._send(200, translate_job.retry_kept(body.get("ids")))
             m = re.match(r"^/api/translate/(estimate|start|cancel)$", p)
@@ -217,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, self._inbox(m.group(1), body))
                 if p == "/api/recipes/rate":
                     r = diet_agent.rate(body.get("id"), int(body.get("delta") or 1), self._user())
-                    return self._send(200, {"recipe": r, "recipes": storage.recipes()})
+                    return self._send(200, {"recipe": r, "recipes": recipes_view()})
                 m = re.match(r"^/api/profiles/([a-z0-9_-]+)$", p)
                 if m:
                     f = storage.profile_files().get(m.group(1))
@@ -234,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
                     items = [r for r in storage.recipes() if r["id"] != body.get("id")]
                     storage.save_recipes(items)
                     nutrition.write_markdown(items)
-                    return self._send(200, {"recipes": items})
+                    return self._send(200, {"recipes": recipes_view(items)})
                 if p == "/api/products":
                     return self._send(200, self._save_product(body))
                 m = re.match(r"^/api/products/suggestion/(accept|reject)$", p)
@@ -243,12 +253,12 @@ class Handler(BaseHTTPRequestHandler):
                         translate_job.accept_suggestion(body.get("name"), body.get("new"))
                     else:
                         translate_job.reject_suggestion(body.get("name"))
-                    return self._send(200, {"products": storage.products(), "recipes": storage.recipes(),
+                    return self._send(200, {"products": storage.products(), "recipes": recipes_view(),
                                             "product_suggestions": translate_job.suggestions()})
                 m = re.match(r"^/api/products/(rename|merge|delete)$", p)
                 if m:
                     return self._send(200, self._product_action(m.group(1), body))
-                m = re.match(r"^/api/plans/(\d{4}-W\d{2})/(generate|swap|shopping|delete|quick|invent|refresh)$", p)
+                m = re.match(r"^/api/plans/(\d{4}-W\d{2})/(generate|swap|move|shopping|delete|quick|invent|refresh)$", p)
                 if m:
                     return self._plan_action(m.group(1), m.group(2), body)
             self._send(404, {"error": "Nie znaleziono"})
@@ -272,11 +282,11 @@ class Handler(BaseHTTPRequestHandler):
     def _inbox(self, action, body):
         if action == "accept":
             rec = recipe_agent.accept(body.get("id"), body.get("recipe"))
-            return {"recipe": rec, "items": recipe_agent.inbox(), "recipes": storage.recipes(),
+            return {"recipe": rec, "items": recipe_agent.inbox(), "recipes": recipes_view(),
                     "products": storage.products()}
         if action == "accept_clean":
             n = len(recipe_agent.accept_clean())
-            return {"accepted": n, "items": recipe_agent.inbox(), "recipes": storage.recipes(),
+            return {"accepted": n, "items": recipe_agent.inbox(), "recipes": recipes_view(),
                     "products": storage.products()}
         if action == "reject":
             recipe_agent.reject(body.get("id"))
@@ -303,7 +313,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self._quick(plan, action, body))
         if action == "refresh":
             return self._send(200, save_plan(planner.refresh(plan)))
-        if action == "swap":
+        if action == "move":
+            plan = planner.move(plan, int(body["day"]), int(body["slot"]), int(body["to_day"]),
+                                body.get("mode") or "swap")
+        elif action == "swap":
             plan = planner.swap(plan, int(body["day"]), int(body["slot"]), body.get("recipe"), body.get("seed"))
         else:
             if body.get("op") == "prep_toggle":
@@ -373,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         items = [x for x in items if x["id"] != rid] + [rec]
         storage.save_recipes(items)
         nutrition.write_markdown(items)
-        return {"recipe": rec, "recipes": items}
+        return {"recipe": rec, "recipes": recipes_view(items)}
 
     def _save_product(self, p):
         name = (p.get("name") or "").strip().lower()
@@ -399,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
             items.append(prod)
         storage.save_products(items)
         recipes = nutrition.refresh_all()  # zmiana produktu zmienia kaloryczność przepisów
-        return {"product": prod, "products": items, "recipes": recipes}
+        return {"product": prod, "products": items, "recipes": recipes_view(recipes)}
 
     def _product_action(self, action, body):
         if action == "rename":
@@ -410,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
             storage.delete_product(body.get("name"))
             name = None
         recipes = nutrition.refresh_all()  # scalenie zmienia kaloryczność przepisów
-        return {"product": name, "products": storage.products(), "recipes": recipes}
+        return {"product": name, "products": storage.products(), "recipes": recipes_view(recipes)}
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[diet-planner] " + fmt % args + "\n")
@@ -449,7 +462,7 @@ def main():
     try:
         up = planner.upgrade_plans()
         if up:
-            print(f"Dodano listę krojenia do planów: {', '.join(up)}", flush=True)
+            print(f"Przeliczono listę krojenia w planach: {', '.join(up)}", flush=True)
     except Exception as e:  # noqa: BLE001 – stary plan nie może zablokować startu
         print(f"Nie udało się przeliczyć starych planów: {e}", flush=True)
     nutrition.refresh_all()

@@ -1,6 +1,8 @@
 """Generator jadłospisu, przeliczanie porcji i listy zakupów."""
 import datetime
+import hashlib
 import itertools
+import json
 import math
 import random
 import re
@@ -708,7 +710,8 @@ def mise_add(acc, recipe, amounts, prods, only=None):
         e = acc.setdefault(k, {"total": 0, "cuts": {}, "auto": False})
         e["total"] += g
         e["auto"] = e["auto"] or mo["auto"]
-        c = e["cuts"].setdefault(it["action"], {"action": it["action"], "grams": 0, "recipes": []})
+        c = e["cuts"].setdefault(it["cut"] or it["action"], {"action": it["action"], "cut": it["cut"],
+                                                             "source": it["source"], "grams": 0, "recipes": []})
         c["grams"] += g
         if recipe["name"] not in c["recipes"]:
             c["recipes"].append(recipe["name"])
@@ -849,22 +852,34 @@ def prep_toggle(plan, task_id, checked):
     return plan
 
 
-def lacks_mise(plan):
-    """Plan zapisany przed wersją z listą krojenia (1.14.0)."""
+def mise_sig(plan, lib):
+    """Podpis danych, z których liczona jest lista krojenia (mise + kroki przepisów z planu)."""
+    rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"]})
+    data = [(rid, lib.get(rid, {}).get("mise"), lib.get(rid, {}).get("steps")) for rid in rids]
+    return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def mise_stale(plan, lib=None):
+    """Plan bez listy krojenia albo policzony ze starszych przepisów (np. przed uzupełnieniem cięć przez AI)."""
+    lib = lib if lib is not None else {r["id"]: r for r in storage.recipes()}
     if plan.get("prep_mode") == "weekly":
         prep = plan.get("prep") or {}
-        return "mise_day" not in prep or any("mise" not in s for s in prep.get("sessions", []))
-    return "mise_days" not in plan
+        if "mise_day" not in prep or any("mise" not in s for s in prep.get("sessions", [])):
+            return True
+    elif "mise_days" not in plan:
+        return True
+    return plan.get("mise_sig") != mise_sig(plan, lib)
 
 
 def upgrade_plans():
-    """Dokłada listę krojenia do zapisanych planów, które jej nie mają. Tylko przeliczenie (rebuild):
+    """Przelicza listę krojenia w planach, w których jest nieaktualna. Tylko przeliczenie (rebuild):
     dania, porcje i odhaczenia zostają bez zmian. Zwraca listę przeliczonych tygodni."""
     done = []
+    lib = {r["id"]: r for r in storage.recipes()}
     for week in storage.list_weeks():
         with storage.LOCK:
             plan = storage.load_plan(week)
-            if not plan or not lacks_mise(plan):
+            if not plan or not mise_stale(plan, lib):
                 continue
             plan = rebuild(plan)
             storage.save_plan(plan, to_markdown(plan))
@@ -932,6 +947,7 @@ def rebuild(plan):
                 for k, g in ingr.items():
                     totals_needed[k] = totals_needed.get(k, 0) + g
         day["totals"] = {pid: [round(x) for x in t] for pid, t in tot.items()}
+    plan["mise_sig"] = mise_sig(plan, lib)
     if plan.get("prep_mode") == "weekly":
         plan["schedule"] = []
         plan["prep"] = weekly_prep(plan, lib, prods)
@@ -983,6 +999,49 @@ def swap(plan, day, slot, recipe_id=None, seed=None):
         raise ValueError("Nieznany przepis")
     for d in meal.get("batch") or [day]:
         plan["days"][d]["meals"][slot]["recipe"] = recipe_id
+        assign_day(plan, d, lib, prods)
+    return rebuild(plan)
+
+
+def _detach(plan, day, slot):
+    """Wyjmuje posiłek dnia z grupy „na zapas” (meal prep). Zwraca dni, których grupa się zmieniła."""
+    meal = plan["days"][day]["meals"][slot]
+    b = meal.pop("batch", None)
+    if not b:
+        return {day}
+    rest = [d for d in b if d != day]
+    for d in rest:
+        m = plan["days"][d]["meals"][slot]
+        if len(rest) > 1:
+            m["batch"] = rest
+        else:
+            m.pop("batch", None)
+    return {day, *rest}
+
+
+def move(plan, day, slot, to_day, mode="swap"):
+    """Przenosi danie na inny dzień w tym samym slocie: `swap` zamienia dania obu dni,
+    `copy` daje dniowi docelowemu to samo danie. Zmienione dni wypadają z meal prepu."""
+    n = len(plan["days"])
+    if not (0 <= day < n and 0 <= to_day < n):
+        raise ValueError("Nieprawidłowy dzień")
+    if day == to_day:
+        raise ValueError("Wybierz inny dzień")
+    if not 0 <= slot < len(plan["slots"]):
+        raise ValueError("Nieprawidłowy posiłek")
+    if mode not in ("swap", "copy"):
+        raise ValueError("Nieznany tryb przeniesienia")
+    prods = {p["name"]: p for p in storage.products()}
+    lib = {r["id"]: r for r in storage.recipes()}
+    src = plan["days"][day]["meals"][slot]
+    dst = plan["days"][to_day]["meals"][slot]
+    changed = _detach(plan, to_day, slot)
+    if mode == "swap":
+        changed |= _detach(plan, day, slot)
+        src["recipe"], dst["recipe"] = dst["recipe"], src["recipe"]
+    else:
+        dst["recipe"] = src["recipe"]
+    for d in sorted(changed):
         assign_day(plan, d, lib, prods)
     return rebuild(plan)
 

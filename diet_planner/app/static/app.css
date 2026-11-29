@@ -470,3 +470,9 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .trow.mise.done .mise-b { opacity: .55; }
 .trow.mise.done .tn { text-decoration: line-through; }
 .misenote { margin: 0 0 10px; }
+.trow.mise .cut, .cutbox b { color: var(--accent-strong); }
+.cuttag { color: var(--accent-strong); font-size: 12px; white-space: nowrap; margin-left: 4px; }
+.cutbox { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; margin: 4px 0 12px; }
+.cutbox > b { color: var(--text); }
+.cutbox .sub { margin: 4px 0 0; }
+.cutbox ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
