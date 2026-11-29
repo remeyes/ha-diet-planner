@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.20.2
+- Lista „Możliwe duplikaty” w Produktach nie zwija się już po scaleniu pary ani po „Różne produkty” i zachowuje pozycję przewinięcia; przyciski „Zostaw „nazwa”” z liczbą przepisów (wyróżniona częściej używana nazwa), długa lista przewija się wewnątrz karty.
+
 ## 1.20.1
 - Poprawka: po zmianie nazwy produktu (np. „passata pomidorowa” → „przecier pomidorowy” z propozycji tłumaczeń) albo dopisaniu składnika do przepisu meal prep i przepis pokazywały „0 g”, bo zapisany plan trzymał porcje pod starą nazwą. Plany dopasowują teraz porcje do aktualnych składników (stare nazwy przez aliasy, nowe składniki w tej samej skali) – przeliczają się same przy starcie i otwarciu; dania i odhaczenia zostają, odhaczenie w zakupach idzie za nową nazwą.
 

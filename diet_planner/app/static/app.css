@@ -455,8 +455,11 @@ ul.portion li:last-child { border-bottom: 0; }
 @media (max-width: 560px) { .prow { grid-template-columns: minmax(0, 1fr) auto; } .prow > .chip { grid-column: 1 / -1; justify-self: start; } }
 .dups { padding: 12px 16px; }
 .dups summary { cursor: pointer; }
-.duprow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
-.duprow:first-of-type { margin-top: 8px; }
+.duplist { max-height: 55vh; overflow-y: auto; margin-top: 8px; overscroll-behavior: contain; }
+.duprow { display: flex; gap: 6px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.dupnames { min-width: 0; overflow-wrap: anywhere; }
+.dupbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.dupbtns .btn small { opacity: .75; font-weight: 400; margin-left: 2px; }
 .plink { border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;
   color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .plink:hover { color: var(--accent-text); }

@@ -175,7 +175,9 @@ function toggleWake() {
 document.addEventListener("visibilitychange", syncWake);
 function render() {
   const v = { dzis: viewToday, tydzien: viewWeek, zakupy: viewShop, przepisy: viewRecipes, ustawienia: viewSettings }[S.view];
+  const dl = $(".duplist"), dlTop = dl ? dl.scrollTop : 0;
   $("#view").innerHTML = v();
+  if (dlTop) { const n = $(".duplist"); if (n) n.scrollTop = dlTop; }
   syncWake();
   updateBadge();
   if (S.view === "ustawienia" && S.stab === "osoby") validateProfile();
@@ -826,11 +828,12 @@ function viewProducts() {
         <button class="btn small primary" data-act="sugaccept" data-name="${esc(x.name)}" data-new="${esc(x.polish)}">Zmień</button>
         <button class="btn small" data-act="sugedit" data-name="${esc(x.name)}" data-new="${esc(x.polish)}">Inna nazwa…</button>
         <button class="btn small ghost" data-act="sugreject" data-name="${esc(x.name)}">Zostaw</button></div>`).join("")}</div>` : ""}
-    ${dups.length ? `<details class="card dups"><summary><b>Możliwe duplikaty (${dups.length})</b> <small class="sub">– podobne nazwy; scal, jeśli to ten sam produkt</small></summary>
-      ${dups.map(([a, b]) => `<div class="duprow"><span><b>${esc(a)}</b> <small class="sub">${(u[a] || []).length} przep.</small> · <b>${esc(b)}</b> <small class="sub">${(u[b] || []).length} przep.</small></span><span class="spacer"></span>
-        <button class="btn small" data-act="dupmerge" data-src="${esc(b)}" data-dst="${esc(a)}">„${esc(b)}” → „${esc(a)}”</button>
-        <button class="btn small" data-act="dupmerge" data-src="${esc(a)}" data-dst="${esc(b)}">„${esc(a)}” → „${esc(b)}”</button>
-        <button class="btn small ghost" data-act="dupskip" data-k="${esc(a)}|${esc(b)}" title="To różne produkty">Różne</button></div>`).join("")}</details>` : ""}
+    ${dups.length ? `<details class="card dups" ${S.dupsOpen ? "open" : ""}><summary><b>Możliwe duplikaty (${dups.length})</b> <small class="sub">– podobne nazwy; wybierz, którą nazwę zostawić</small></summary>
+      <div class="duplist">${dups.map(([a, b]) => { const na = (u[a] || []).length, nb = (u[b] || []).length, keepA = na >= nb;
+        const keep = (x, y, n, best) => `<button class="btn small ${best ? "primary" : ""}" data-act="dupmerge" data-src="${esc(y)}" data-dst="${esc(x)}" title="Przepisy z „${esc(y)}” przejdą na „${esc(x)}”">Zostaw „${esc(x)}” <small>${n} przep.</small></button>`;
+        return `<div class="duprow"><span class="dupnames"><b>${esc(a)}</b> <span class="sub">≈</span> <b>${esc(b)}</b></span>
+          <span class="dupbtns">${keep(a, b, na, keepA)}${keep(b, a, nb, !keepA)}
+          <button class="btn small ghost" data-act="dupskip" data-k="${esc(a)}|${esc(b)}" title="Ukryj tę parę – to różne produkty">Różne produkty</button></span></div>`; }).join("")}</div></details>` : ""}
     <input class="search" type="search" placeholder="Szukaj produktu…" value="${esc(S.psearch)}" data-input="psearch">
     <div class="filters">${[["", "Wszystkie"], ...order.map(d => [d, d])].map(([k, v]) => `<button class="${S.pdept === k ? "active" : ""}" data-act="pdept" data-k="${esc(k)}">${esc(v)}</button>`).join("")}</div>
     <p class="sub">${list.length} z ${S.data.products.length} produktów${unused ? ` · ${unused} nieużywanych` : ""} · wartości na 100 g</p>
@@ -1654,10 +1657,10 @@ document.addEventListener("click", e => {
     dupmerge: () => {
       const { src, dst } = t.dataset;
       if (!confirm(`Scalić „${src}” z „${dst}”? Przepisy przejdą na „${dst}”, a „${src}” zniknie z bazy.`)) return;
-      guard(async () => { await productAction("api/products/merge", { src, dst }, `Scalono: ${src} → ${dst}`); render(); });
+      S.dupsOpen = true; guard(async () => { await productAction("api/products/merge", { src, dst }, `Scalono: ${src} → ${dst}`); render(); });
     },
     dupskip: () => { let h = []; try { h = JSON.parse(localStorage.getItem("dp-dups") || "[]"); } catch { /* brak */ }
-      h.push(t.dataset.k); try { localStorage.setItem("dp-dups", JSON.stringify(h)); } catch { /* tryb prywatny */ } render(); },
+      h.push(t.dataset.k); try { localStorage.setItem("dp-dups", JSON.stringify(h)); } catch { /* tryb prywatny */ } S.dupsOpen = true; render(); },
     pdelete: () => { if (confirm(`Usunąć produkt „${t.dataset.name}” z bazy?`)) guard(async () => { await productAction("api/products/delete", { name: t.dataset.name }, "Usunięto produkt"); closeModal(); render(); }); },
     icancel: () => guard(async () => { S.instr = await api("api/instructions/cancel", {}); render(); toast("Wstrzymam po bieżącej paczce"); }),
     imodel: () => { S.instrModel = t.dataset.m; if (S.instr) S.instr.estimate = null; render(); },
@@ -1763,6 +1766,7 @@ document.addEventListener("submit", e => {
 });
 document.addEventListener("toggle", e => {
   if (e.target.classList?.contains("bought")) S.boughtOpen = e.target.open;
+  if (e.target.classList?.contains("dups")) S.dupsOpen = e.target.open;
   if (e.target.classList?.contains("misecard")) { const k = e.target.dataset.key; e.target.open ? S.miseClosed.delete(k) : S.miseClosed.add(k); }
   if (e.target.classList?.contains("bk")) { const f = e.target.dataset.file; e.target.open ? S.bopen.add(f) : S.bopen.delete(f); }
 }, true);
