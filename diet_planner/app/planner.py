@@ -722,15 +722,25 @@ def mise_list(acc, scope, prods, checked=()):
     out = []
     for k, e in acc.items():
         prod = prods.get(k, {})
+        iid = f"mise:{scope}:{k}"
         cuts = sorted(e["cuts"].values(), key=lambda c: -c["grams"])
         for c in cuts:
             c["grams"] = round(c["grams"], 1)
             c["text"] = amount_text(prod, c["grams"])
-        iid = f"mise:{scope}:{k}"
-        out.append({"id": iid, "product": k, "total": round(e["total"], 1), "total_text": amount_text(prod, e["total"]),
-                    "cuts": cuts, "auto": e["auto"], "meat": prod.get("dept") == MISE_MEAT_DEPT,
-                    "checked": iid in set(checked)})
+            c["id"] = f"{iid}#{c['cut'] or c['action']}"  # subtask: jedno cięcie tego produktu
+        item = {"id": iid, "product": k, "total": round(e["total"], 1), "total_text": amount_text(prod, e["total"]),
+                "cuts": cuts, "auto": e["auto"], "meat": prod.get("dept") == MISE_MEAT_DEPT}
+        _mise_checks(item, set(checked))
+        out.append(item)
     return sorted(out, key=lambda x: (x["meat"], -x["total"], x["product"]))
+
+
+def _mise_checks(item, done):
+    """Stan odhaczenia pozycji i jej cięć. Id pozycji w `done` (także z wersji bez subtasków) = wszystkie cięcia."""
+    whole = item["id"] in done
+    for c in item["cuts"]:
+        c["checked"] = whole or c["id"] in done
+    item["checked"] = all(c["checked"] for c in item["cuts"])
 
 
 def mise_days(plan, lib, prods):
@@ -887,20 +897,32 @@ def upgrade_plans():
     return done
 
 
+def _mise_items(plan):
+    prep = plan.get("prep") or {}
+    lists = [ses.get("mise", []) for ses in prep.get("sessions", [])]
+    lists += list((prep.get("mise_day") or {}).values()) + list((plan.get("mise_days") or {}).values())
+    return [it for lst in lists for it in lst]
+
+
 def mise_toggle(plan, item_id, checked):
-    """Odhaczenie pozycji przygotowania składników (id „mise:<sesja|dzień>:<produkt>”)."""
-    done = [x for x in plan.get("mise_checked") or [] if x != item_id]
-    if checked:
-        done.append(str(item_id))
-    plan["mise_checked"] = done
-    for ses in (plan.get("prep") or {}).get("sessions", []):
-        for it in ses.get("mise", []):
-            if it["id"] == item_id:
-                it["checked"] = bool(checked)
-    for lst in list(((plan.get("prep") or {}).get("mise_day") or {}).values()) + list((plan.get("mise_days") or {}).values()):
-        for it in lst:
-            if it["id"] == item_id:
-                it["checked"] = bool(checked)
+    """Odhaczenie w liście krojenia. „mise:<sesja|dzień>:<produkt>” – cała pozycja (wszystkie cięcia),
+    „…#<cięcie>” – jedno cięcie (subtask)."""
+    item_id = str(item_id)
+    parent = item_id.split("#", 1)[0]
+    done = set(plan.get("mise_checked") or [])
+    item = next((it for it in _mise_items(plan) if it["id"] == parent), None)
+    if "#" in item_id:
+        if parent in done:  # pozycja była odhaczona w całości – rozbij na cięcia
+            done.discard(parent)
+            done.update(c["id"] for c in (item or {}).get("cuts", []))
+        (done.add if checked else done.discard)(item_id)
+    else:
+        done = {x for x in done if x != parent and not x.startswith(parent + "#")}
+        if checked:
+            done.add(parent)
+    plan["mise_checked"] = sorted(done)
+    for it in _mise_items(plan):
+        _mise_checks(it, done)
     return plan
 
 

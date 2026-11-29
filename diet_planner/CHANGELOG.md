@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.18.0
+- Gotowanie na iPadzie: produkt krojony na kilka sposobów to zadanie z podzadaniami (np. cebula – drobna kostka / piórka / kostka 1 cm, każde z własnym polem; rodzic odhacza się sam albo odhacza wszystkie naraz). Duże pola 44 pkt, cały wiersz do stuknięcia, odhaczone wyszarzone na końcu listy. Przyklejony pasek postępu, przełącznik „Nie wygaszaj ekranu” (iPadOS 16.4+) i większy tekst w meal prepie, liście krojenia i zakładce Gotowanie.
+
 ## 1.17.1
 - Meal prep: odhaczone zadania i produkty do krojenia przechodzą na dół listy (pod „✓ Odhaczone”), a karta krojenia w widoku dnia nie zwija się sama po odhaczeniu wszystkiego.
 - Checkboxy w meal prepie są kwadratowe i w pełni wypełnione także w Safari na iPadzie.

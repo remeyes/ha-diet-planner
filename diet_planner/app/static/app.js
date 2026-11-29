@@ -150,9 +150,31 @@ async function route() {
   if (S.view === "przepisy" && S.rtab !== "lib") await loadRecipeTab();
   render();
 }
+/* ---------- Ekran nie gaśnie podczas gotowania (Wake Lock; iPadOS 16.4+) ---------- */
+const WAKE = { lock: null, want: localStorage.getItem("dp.wake") === "1" };
+const wakeOk = () => "wakeLock" in navigator;
+const cookView = () => S.view === "dzis" || (S.view === "tydzien" && S.wday != null);
+function wakeBtn() {
+  return wakeOk() ? `<button class="btn small wakebtn ${WAKE.want ? "on" : ""}" data-act="wake" aria-pressed="${WAKE.want}">🔆 ${WAKE.want ? "Ekran nie gaśnie" : "Nie wygaszaj ekranu"}</button>` : "";
+}
+async function syncWake() {
+  if (!wakeOk()) return;
+  const need = WAKE.want && cookView() && document.visibilityState === "visible";
+  try {
+    if (need && !WAKE.lock) { WAKE.lock = await navigator.wakeLock.request("screen"); WAKE.lock.addEventListener("release", () => { WAKE.lock = null; }); }
+    else if (!need && WAKE.lock) { await WAKE.lock.release(); WAKE.lock = null; }
+  } catch { WAKE.lock = null; }
+}
+function toggleWake() {
+  WAKE.want = !WAKE.want; localStorage.setItem("dp.wake", WAKE.want ? "1" : "0");
+  $$("[data-act=wake]").forEach(b => { b.classList.toggle("on", WAKE.want); b.setAttribute("aria-pressed", WAKE.want); b.textContent = `🔆 ${WAKE.want ? "Ekran nie gaśnie" : "Nie wygaszaj ekranu"}`; });
+  syncWake();
+}
+document.addEventListener("visibilitychange", syncWake);
 function render() {
   const v = { dzis: viewToday, tydzien: viewWeek, zakupy: viewShop, przepisy: viewRecipes, ustawienia: viewSettings }[S.view];
   $("#view").innerHTML = v();
+  syncWake();
   updateBadge();
   if (S.view === "ustawienia" && S.stab === "osoby") validateProfile();
   if (S.view === "ustawienia" && S.stab === "posilki") validateMeals();
@@ -303,7 +325,9 @@ function dayHtml(p, di) {
     h += `<div class="card cook"><div class="ico">👩‍🍳</div><div><b>${c.cook_day < 0 ? "Ugotuj przed tygodniem" : "Dziś gotujesz na zapas"}: ${esc(niceName(c.name))}</b>
       <small>${esc(c.label)} · obiad na: ${esc(c.for)} · ok. ${c.time} min</small></div></div>`;
   }
-  h += miseCard((prep ? prep.mise_day : p.mise_days)?.[String(di)], prep ? "Najpierw przygotuj składniki na dziś (na świeżo)" : "Najpierw przygotuj składniki na dziś");
+  const dayMise = (prep ? prep.mise_day : p.mise_days)?.[String(di)] || [];
+  if (dayMise.length) { const [dd, dt] = cookProgress(dayMise.flatMap(x => x.cuts.map(c => c.checked))); h += cookBar("🔪 Krojenie na dziś", dd, dt); }
+  h += miseCard(dayMise, prep ? "Najpierw przygotuj składniki na dziś (na świeżo)" : "Najpierw przygotuj składniki na dziś");
   // Dziś: wyróżnij najbliższy posiłek, wcześniejsze przygaś.
   let next = -1;
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -357,7 +381,7 @@ function mealBody(p, day, m, si, key, r, prep) {
       <ol>${fr.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>` : "";
     const inMise = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))));
     const miseNote = cutBox(r, inMise ? `Krojenie robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} (lista „Najpierw przygotuj składniki”) – sprawdź przed wrzuceniem.` : "");
-    inner = `${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}<p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
+    inner = `<div class="cookmode">${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0)}</div><p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
   } else {
     inner = `<div class="tscroll"><table class="ing"><thead><tr><th></th>${p.persons.map(pe => `<th>${esc(pe.name)}</th>`).join("")}</tr></thead><tbody>
       ${[["kcal", 0, ""], ["Białko", 1, " g"], ["Węglowodany", 2, " g"], ["Tłuszcze", 3, " g"]].map(([l, ix, u]) =>
@@ -392,19 +416,31 @@ function taskShort(x) {
 }
 function taskRow(x) {
   return `<div class="trow ${x.checked ? "done" : ""}">
-    <button class="check ${x.checked ? "on" : ""}" data-act="preptoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${CHECK}</button>
+    <button class="checkzone" data-act="preptoggle" data-id="${esc(x.id)}" aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${checkBox(x.checked)}</button>
     <details><summary><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
       <small class="ta">${esc(taskShort(x))}</small></summary>
       <ol>${x.steps.map(st => `<li>${esc(st)}</li>`).join("")}</ol>
       <p class="sub">${esc(x.amount_text)}${x.recipes.length ? ` · do: ${esc(x.recipes.map(niceName).join(", "))}` : ""}</p></details></div>`;
 }
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
-function miseRow(x) {
-  return `<div class="trow mise ${x.checked ? "done" : ""}">
-    <button class="check ${x.checked ? "on" : ""}" data-act="misetoggle" data-id="${esc(x.id)}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)}">${CHECK}</button>
+function cutLine(c, x, multi) {
+  return `${c.cut ? `<b class="cut">✂️ ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${multi ? ` · <b>${esc(c.text)}</b>` : ""}${cutSrc(c.source)}
+    ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small>`;
+}
+function checkBox(on, part = false) {
+  return `<span class="check ${on ? "on" : part ? "part" : ""}" aria-hidden="true">${part && !on ? "<i></i>" : CHECK}</span>`;
+}
+function miseRow(x) {  // cały wiersz to przycisk – wygodnie palcem na iPadzie
+  const multi = x.cuts.length > 1, some = x.cuts.some(c => c.checked);
+  const head = `<div class="trow mise tap ${x.checked ? "done" : ""}" role="button" tabindex="0" data-act="misetoggle" data-id="${esc(x.id)}"
+      aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}${multi ? " wszystko" : ""}: ${esc(x.product)}">
+    ${checkBox(x.checked, multi && some)}
     <div class="mise-b"><div class="mise-h"><span class="tn">${x.meat ? "🥩" : "🔪"} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
-      <ul>${x.cuts.map(c => `<li>${c.cut ? `<b class="cut">✂️ ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${x.cuts.length > 1 ? ` · ${esc(c.text)}` : ""}${cutSrc(c.source)}
-        ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} <small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small></li>`).join("")}</ul></div></div>`;
+      ${multi ? `<small class="sub">${x.cuts.length} ${plural(x.cuts.length, "sposób", "sposoby", "sposobów")} krojenia${some && !x.checked ? ` · ${x.cuts.filter(c => c.checked).length}/${x.cuts.length} ✓` : ""}</small>` : `<div class="mise-c">${cutLine(x.cuts[0], x, false)}</div>`}</div></div>`;
+  if (!multi) return head;
+  return `<div class="misegrp ${x.checked ? "done" : ""}">${head}<div class="subs">${doneLast(x.cuts, c => `<div class="trow mise sub tap ${c.checked ? "done" : ""}" role="button" tabindex="0"
+      data-act="misetoggle" data-id="${esc(c.id)}" aria-pressed="${c.checked}" aria-label="${c.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)} – ${esc(c.cut || c.action)}">
+      ${checkBox(c.checked)}<div class="mise-b"><div class="mise-c">${cutLine(c, x, true)}</div></div></div>`, false)}</div></div>`;
 }
 const CUT_SRC = { steps: ["z kroków", "Odczytane z kroków przepisu – dokładny rozmiar uzupełni zadanie AI w Ustawieniach"],
   guess: ["bez opisu w przepisie", "Przepis nie mówi, jak kroić – uzupełni to zadanie AI w Ustawieniach → Instrukcje, porcjowanie i meal prep"] };
@@ -420,20 +456,29 @@ function miseLists(p) {
   const pr = p.prep_mode === "weekly" ? p.prep : null;
   return pr ? [...(pr.sessions || []).map(s => s.mise || []), ...Object.values(pr.mise_day || {})] : Object.values(p.mise_days || {});
 }
-function doneLast(list, rowFn) {  // nieodhaczone na górze, odhaczone na dole pod separatorem
+function doneLast(list, rowFn, sep = true) {  // nieodhaczone na górze, odhaczone na dole (wyszarzone)
   const todo = list.filter(x => !x.checked), done = list.filter(x => x.checked);
-  return todo.map(rowFn).join("") + (done.length ? `<div class="donesep">✓ Odhaczone (${done.length})</div>${done.map(rowFn).join("")}` : "");
+  return todo.map(rowFn).join("") + (done.length ? `${sep ? `<div class="donesep">✓ Odhaczone (${done.length})</div>` : ""}${done.map(rowFn).join("")}` : "");
 }
 function miseCard(list, title) {
   if (!list?.length) return "";
   const done = list.filter(x => x.checked).length, meat = list.some(x => x.meat) && list.some(x => !x.meat);
   const key = "mise:" + list[0].id;  // karta nie zwija się sama – tylko gdy zwiniesz ją ręcznie
-  return `<details class="card misecard" data-key="${esc(key)}" ${S.miseClosed.has(key) ? "" : "open"}><summary><span class="ico">🔪</span><div><b>${title}</b>
+  return `<details class="card misecard cookmode" data-key="${esc(key)}" ${S.miseClosed.has(key) ? "" : "open"}><summary><span class="ico">🔪</span><div><b>${title}</b>
     <small class="sub">${list.length} ${plural(list.length, "produkt", "produkty", "produktów")}${done ? ` · ${done}/${list.length} ✓` : ""} · pokrój wszystko naraz, potem gotuj</small></div>${CHEVRON}</summary>
     ${meat ? `<p class="sub">Najpierw warzywa i owoce, mięso i ryby na końcu – na osobnej desce.</p>` : ""}${doneLast(list, miseRow)}</details>`;
 }
+function cookProgress(units) { return [units.filter(Boolean).length, units.length]; }
+function prepUnits(p) {  // zadania + cięcia ze wszystkich sesji
+  return (p.prep?.sessions || []).flatMap(s => [...s.tasks.map(t => t.checked), ...(s.mise || []).flatMap(x => x.cuts.map(c => c.checked))]);
+}
+function cookBar(label, done, total) {
+  return `<div class="cookbar"><div class="cb-t"><b>${label}</b><span>${done}/${total} ✓</span>${wakeBtn()}</div>
+    <div class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></div></div>`;
+}
 function prepView(p) {
-  return p.prep.sessions.map(ses => {
+  const [d0, t0] = cookProgress(prepUnits(p));
+  return `<div class="cookmode">${cookBar("🧑‍🍳 Meal prep", d0, t0)}` + p.prep.sessions.map(ses => {
     const done = ses.tasks.filter(x => x.checked).length;
     const phase = x => x.phase || (["piekarnik", "garnek"].includes(x.equipment) ? "start" : "meanwhile");
     const start = ses.tasks.filter(x => phase(x) === "start"), mid = ses.tasks.filter(x => phase(x) !== "start");
@@ -452,7 +497,7 @@ function prepView(p) {
       ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}
       <div class="card prepsec"><h3><span class="num">${n0 + (start.length ? 1 : 0) + (mid.length ? 1 : 0) + 1}</span> Pakowanie</h3>
         <p class="sub">Przestudzone porcje do pojemników z karteczką dnia. 🧊 = do zamrażarki, 📦 = do lodówki.</p>${pack}</div>`;
-  }).join("");
+  }).join("") + `</div>`;
 }
 function prepPlanHtml(r) {
   const pp = r.prep_plan; if (!pp || !(pp.components?.length || pp.on_day?.steps?.length)) return "";
@@ -1359,10 +1404,17 @@ document.addEventListener("click", e => {
       setPlan(await api(`api/plans/${S.week}/shopping`, { op: "prep_toggle", id: task.id, checked: task.checked })); render();
     }),
     misetoggle: () => guard(async () => {
-      const it = miseLists(S.plan).flat().find(x => x.id === t.dataset.id); if (!it) return;
-      it.checked = !it.checked; render();
-      setPlan(await api(`api/plans/${S.week}/shopping`, { op: "mise_toggle", id: it.id, checked: it.checked })); render();
+      const id = t.dataset.id, items = miseLists(S.plan).flat();
+      let it = items.find(x => x.id === id), on;
+      if (it) { on = !it.checked; it.checked = on; it.cuts.forEach(c => { c.checked = on; }); }
+      else {
+        it = items.find(x => x.cuts.some(c => c.id === id)); if (!it) return;
+        const c = it.cuts.find(c => c.id === id); on = c.checked = !c.checked; it.checked = it.cuts.every(c => c.checked);
+      }
+      render();
+      setPlan(await api(`api/plans/${S.week}/shopping`, { op: "mise_toggle", id, checked: on })); render();
     }),
+    wake: () => toggleWake(),
     prepmode: () => { S.prepMode = t.dataset.m; $$("#modal [data-act=prepmode]").forEach(b => b.classList.toggle("active", b.dataset.m === S.prepMode));
       const pl = $("#modal .preplimit"); if (pl) pl.hidden = S.prepMode !== "weekly"; },
     preplimit: () => { S.prepLimit = +t.dataset.m; $$("#modal [data-act=preplimit]").forEach(b => b.classList.toggle("active", +b.dataset.m === S.prepLimit)); },
