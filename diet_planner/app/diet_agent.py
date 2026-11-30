@@ -59,6 +59,8 @@ def _describe(r, hist, prods):
     if r.get("meal_prep"):
         bits.append("na zapas")
     pp = nutrition.prep_plan_of(r)
+    if nutrition.is_ready(pp):
+        bits.append("gotowe z meal prepu")
     if pp["components"]:
         bits.append(f"wykończenie {pp['on_day']['minutes']} min, etapy na zapas: "
                     + ", ".join(c["name"] + (" (mrozi się)" if c["freezes"] else "") for c in pp["components"]))
@@ -97,12 +99,16 @@ def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches
                      ", ".join("+".join(str(d) for d in b) for b in batches) +
                      ". W obiedzie wybierz TO SAMO danie dla wszystkich dni partii, najlepiej z oznaczeniem „na zapas”.")
     if weekly:
+        ready_slots = [f"{i}={s['name']}" for i, s in enumerate(slots) if planner.slot_ready(s)]
         parts.append("MEAL PREP NA CAŁY TYDZIEŃ: w niedzielę przygotowujemy z wyprzedzeniem wszystko, co się da "
                      "(bazy, sosy, pieczone mięso, pokrojone warzywa), a w dniu posiłku zostaje krótkie wykończenie. "
                      "Wybieraj dania z krótkim wykończeniem (zwłaszcza pn–pt), dania, których etapy dobrze się mrożą, "
                      "na czwartek–niedzielę, oraz wspólne bazy (np. ten sam ryż lub kasza w dwóch daniach). "
                      "Ryby najlepiej na początek tygodnia albo na świeżo. Niedzielna sesja ma być realna (ok. 2–3 h): "
                      "unikaj dań z bardzo długimi etapami (wyrastanie ciasta, pieczywo, dania powyżej 60 min przygotowań)."
+                     + (" Posiłki " + ", ".join(ready_slots) + " jemy poza domem albo bez czasu na gotowanie: wybieraj do "
+                        "nich WYŁĄCZNIE dania oznaczone „gotowe z meal prepu” (w dniu posiłku tylko odgrzać albo zjeść od razu)."
+                        if ready_slots else "")
                      + (f" Limit niedzielnej sesji: {planner.fmt_minutes(prep_limit)} – całe przygotowania z "
                         "wyprzedzeniem muszą się w nim zmieścić (garnki i piekarnik pracują w tle)." if prep_limit else ""))
     for p in ppl:

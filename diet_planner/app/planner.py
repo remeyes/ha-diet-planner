@@ -10,7 +10,7 @@ import re
 import mdfields
 import storage
 from nutrition import amount_text, instructions, mise_of, nutrition, prep_plan_of, rnd, serving_of  # noqa: F401 (używane też przez inne moduły)
-from nutrition import portions_factor, seasoning_text, seasonings_of, split_seasonings, step_refs
+from nutrition import is_ready, portions_factor, seasoning_text, seasonings_of, split_seasonings, step_refs
 
 DAY_NAMES = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
 DAY_SHORT = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
@@ -84,7 +84,8 @@ def meal_slots(st):
     for r in rows:
         share = num(r.get("share")) or 0
         time = r.get("time") if re.match(r"^\d{1,2}:\d{2}$", r.get("time") or "") else ""
-        slots.append({"name": r["name"], "time": time, "share": share, "slot": slot_for(r["name"], share)})
+        slot = slot_for(r["name"], share)
+        slots.append({"name": r["name"], "time": time, "share": share, "slot": slot, "ready": slot == "przekaska"})
     total = sum(s["share"] for s in slots) or 1
     for s in slots:
         s["share"] = s["share"] / total
@@ -393,12 +394,25 @@ def prep_minutes(r):
 WEEKLY_PREP_LIMIT = 60   # w trybie tygodniowym unikamy dań, których etapy zajmują więcej
 
 
-def _pick(cands, used, avoid, limit, rng, prefer_prep=False, weekly=False):
+def slot_ready(s):
+    """Posiłek, który ma być gotowy z meal prepu (drugie śniadanie, podwieczorek – zwykle w pracy)."""
+    return s.get("ready", s.get("slot") == "przekaska")
+
+
+def ready_for(r, d):
+    """Danie da się w całości przygotować w sesji (niedziela / środa) na dzień d, a w dniu posiłku
+    zostaje tylko odgrzanie albo zjedzenie od razu."""
+    pp = prep_plan_of(r)
+    return is_ready(pp) and all(place(d, c)[0] is not None for c in pp["components"])
+
+
+def _pick(cands, used, avoid, limit, rng, prefer_prep=False, weekly=False, ready_day=None):
     if not cands:
         return None
     def score(r):
         t = fresh_minutes(r) if weekly else r["time"]
-        return ((t > limit) if limit else False,
+        return ((ready_day is not None and not ready_for(r, ready_day)),
+                (t > limit) if limit else False,
                 (prep_minutes(r) > WEEKLY_PREP_LIMIT) if weekly else False,
                 (not r.get("meal_prep")) if prefer_prep else False,
                 r["id"] in avoid, used.get(r["id"], 0), rng.random())
@@ -453,10 +467,13 @@ def fit_prep_limit(plan, lib, prods, ok, lim_wd, rng, max_steps=25):
                     cands = [r for r in cands if r.get("meal_prep") or prep_plan_of(r)["components"]]
                 if not cands:
                     continue
-                new = min(cands, key=lambda r: (fresh_minutes(r) > max(lim_wd, 20), _sunday_cost(r),
+                new = min(cands, key=lambda r: (slot_ready(s) and not all(ready_for(r, dd) for dd in days_of),
+                                                fresh_minutes(r) > max(lim_wd, 20), _sunday_cost(r),
                                                 used.get(r["id"], 0), rng.random()))
                 for dd in days_of:
-                    plan["days"][dd]["meals"][m["slot"]]["recipe"] = new["id"]
+                    for x in plan["days"][dd]["meals"]:  # posiłek tej samej pory (indeks na liście ≠ numer pory)
+                        if x["slot"] == m["slot"]:
+                            x["recipe"] = new["id"]
                     changed_days.add(dd)
                 used[new["id"]] = used.get(new["id"], 0) + len(days_of)
         if not changed_days:
@@ -555,7 +572,8 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
                 for d in range(7):
                     avoid = set(grid[d]) | ({grid[d - 1][si]} if d else set())
                     limit = lim_we if d >= 5 else lim_wd
-                    r = _pick(cands, used, avoid, limit, rng, weekly=weekly)
+                    r = _pick(cands, used, avoid, limit, rng, weekly=weekly,
+                              ready_day=d if weekly and slot_ready(s) else None)
                     grid[d][si] = r["id"]
                     used[r["id"]] = used.get(r["id"], 0) + 1
 
@@ -600,6 +618,15 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
         plan["prep_limit"] = prep_limit if prep_limit in PREP_LIMITS else DEFAULT_PREP_LIMIT
         if plan["prep_limit"]:
             fit_prep_limit(plan, lib, prods, ok, lim_wd, rng)
+        not_ready = [f"{DAY_SHORT[d]} {slots[m['slot']]['name'].lower()}" for d, day in enumerate(plan["days"])
+                     for m in day["meals"] if slot_ready(slots[m["slot"]]) and m["recipe"] in lib
+                     and not ready_for(lib[m["recipe"]], d)]
+        if not_ready:
+            plan["warnings"].append("Nie wszystko da się przygotować wcześniej – do zrobienia na świeżo: "
+                                    + ", ".join(not_ready) + ". Brakuje przepisów gotowych z meal prepu "
+                                    "(albo uzupełnij je zadaniem AI w Ustawieniach).")
+        else:
+            plan["assumptions"].append("Drugie śniadania i przekąski są gotowe z meal prepu – tylko odgrzać albo zjeść.")
     return rebuild(plan)
 
 
@@ -811,6 +838,17 @@ def seas_list(seas):
 def weekly_prep(plan, lib, prods):
     """Sesje przygotowań (niedziela, ewentualnie środa), rozmrażanie i wykończenia na świeżo."""
     old = {t["id"]: t.get("checked", False) for s in (plan.get("prep") or {}).get("sessions", []) for t in s["tasks"]}
+    old_rec = {}  # (sesja, przepis) → odhaczenia jego etapów; gdy etapy zmieniły nazwy, przenosimy „wszystko zrobione”
+    for tid, ch in old.items():
+        p = tid.split(":", 2)
+        if len(p) == 3 and p[1] != "base":
+            old_rec.setdefault((p[0], p[1]), []).append(ch)
+
+    def was_checked(key, session, rid):
+        if key in old:
+            return old[key]
+        prev = old_rec.get((str(session), rid)) if rid else None
+        return bool(prev) and all(prev)
     checked = plan.get("mise_checked") or []
     tasks, thaw, fresh = {}, {}, {}
     mise_ses, mise_fresh = {}, {}
@@ -854,7 +892,8 @@ def weekly_prep(plan, lib, prods):
                 t = tasks.setdefault(key, {
                     "id": key, "session": session, "name": f"Ugotuj: {c['products'][0]}" if base else c["name"],
                     "recipes": [], "equipment": c["equipment"], "minutes": c["minutes"],
-                    "steps": c["steps"], "amounts": {}, "containers": [], "checked": old.get(key, False), "_seas": {}})
+                    "steps": c["steps"], "amounts": {}, "containers": [],
+                    "checked": was_checked(key, session, None if base else r["id"]), "_seas": {}})
                 t["minutes"] = max(t["minutes"], c["minutes"])
                 if r["name"] not in t["recipes"]:
                     t["recipes"].append(r["name"])
@@ -1133,6 +1172,9 @@ def swap(plan, day, slot, recipe_id=None, seed=None):
                  and recipe_ok(r, excl, prods)]
         if not cands:
             raise ValueError("Brak innych pasujących przepisów")
+        if plan.get("prep_mode") == "weekly" and slot_ready(s):  # gotowe z meal prepu na wszystkie dni partii
+            ready = [r for r in cands if all(ready_for(r, d) for d in meal.get("batch") or [day])]
+            cands = ready or cands
         recipe_id = random.Random(seed).choice(cands)["id"]
     if recipe_id not in lib:
         raise ValueError("Nieznany przepis")

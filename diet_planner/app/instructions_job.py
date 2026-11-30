@@ -5,6 +5,7 @@ Działa w tle (wątek), paczkami po kilka przepisów. Postęp: library/instructi
 Przy zerwanym połączeniu (ai.TransientError) zadanie się wstrzymuje i po wznowieniu
 zaczyna od tej samej paczki – nic nie jest pomijane.
 """
+import copy
 import datetime
 import threading
 
@@ -107,14 +108,38 @@ def cancel():
     return status()
 
 
+def _merge(rec, res):
+    """Wynik agenta bez nadpisywania tego, co przepis już ma poprawnie (np. ręcznie ustawione porcjowanie,
+    krojenie albo etapy meal prepu). Przepis przepisywany od nowa (stary opis) dostaje wszystko. Przepis z kompletnymi
+    etapami sprzed znacznika „gotowe” dostaje tylko `on_day.ready` – etapy zostają, więc odhaczenia w planie też."""
+    if nutrition.needs_rewrite(rec):
+        return res
+    out = {k: v for k, v in res.items() if k not in ("serving", "mise", "prep_plan")}
+    if "serving" in res and nutrition.needs_serving(rec):
+        out["serving"] = res["serving"]
+    if "mise" in res and nutrition.needs_mise(rec):
+        out["mise"] = res["mise"]
+    if "prep_plan" in res:
+        old = nutrition.clean_prep_plan(rec.get("prep_plan"), rec)
+        if old is None:
+            out["prep_plan"] = res["prep_plan"]
+        elif "ready" not in old["on_day"]:
+            new_ready = (res["prep_plan"].get("on_day") or {}).get("ready")
+            if isinstance(new_ready, bool):
+                pp = copy.deepcopy(rec["prep_plan"])
+                pp.setdefault("on_day", {})["ready"] = new_ready and old["on_day"]["minutes"] <= nutrition.READY_MINUTES
+                out["prep_plan"] = pp
+    return out
+
+
 def _apply(results):
-    """Zapisuje instrukcje (tylko trzy pola) do biblioteki i kolejki."""
+    """Zapisuje wyniki agenta do biblioteki i kolejki (bez nadpisywania poprawnych pól – patrz _merge)."""
     with storage.LOCK:
         recipes = storage.recipes()
         changed = False
         for r in recipes:
             if r["id"] in results:
-                r.update(results[r["id"]])
+                r.update(_merge(r, results[r["id"]]))
                 changed = True
         if changed:
             storage.save_recipes(recipes)
@@ -123,7 +148,7 @@ def _apply(results):
         dchanged = False
         for d in items:
             if d["id"] in results:
-                d["recipe"].update(results[d["id"]])
+                d["recipe"].update(_merge(d["recipe"], results[d["id"]]))
                 d["warnings"] = [w for w in d.get("warnings", []) if "sposobu przygotowania" not in w
                                  and "Sposób przygotowania" not in w]
                 dchanged = True

@@ -1,5 +1,16 @@
 # Zmiany
 
+## 1.21.0
+- Nowy wygląd: paleta „piasek i granat” (jasny i ciemny motyw), krój Bricolage Grotesque dla nagłówków i liczb (dołączony lokalnie, działa bez internetu), liniowe ikony zamiast emoji, kolory z jednym znaczeniem (granat – akcje, osobne kolory dla każdej osoby, koral – tylko rzeczy wymagające reakcji).
+- Dziś: najbliższy posiłek na górze z przyciskami Gotuj, Porcje i Zamień danie; bilans kcal mówi, czyj cel się zmienił i o ile; meal prep, gotowanie na zapas, rozmrażanie i krojenie w jednej liście „Do zrobienia w kuchni”; posiłki na osi czasu z linią „teraz”; wieczorem podgląd jutra.
+- Tydzień: tabela dni × pory posiłków, obiad gotowany na kilka dni jako jedno scalone pole z informacją, kiedy go gotujesz; kropka przy kcal pokazuje, czy dzień mieści się w dopuszczalnym odchyleniu od celu.
+- Zakupy: postęp w nagłówku, przypięte działy z liczbą pozycji, dwie kolumny na tablecie, pole „Dodaj” przy kciuku na telefonie, „Cofnij” po odhaczeniu.
+- Przepisy: biblioteka jako główny widok (Produkty, Książki i Do przejrzenia jako „Baza”), filtry w jednym wierszu, karty w siatce z paskiem B/W/T. Ustawienia: cel kcal i kalkulator obok formularza profilu, oznaczenie niepełnego profilu, zwięzła lista modeli AI.
+- Poprawki: okna „Opcje planu” i „Dodaj przepis” znów pokazują opcje jako listę; karta posiłku bez przepisu w bibliotece mówi, co zrobić; chip podziału porcji nie jest już zgnieciony.
+- Drugie śniadanie i przekąski są gotowe z meal prepu: generator, „Zamień danie”, limit niedzielnej sesji i agent diety wybierają do nich dania, które po sesji wystarczy odgrzać albo zjeść od razu (najwyżej 5 min). Gdy takich dań brakuje, plan ostrzega, które dni trzeba zrobić na świeżo.
+- Nowe wytyczne dla agentów przepisów: to, co dobrze znosi przechowanie, robi się w sesji – łącznie ze złożeniem całego dania; każde danie dostaje znacznik „gotowe po meal prepie”.
+- Bezpieczeństwo danych: zadanie „Instrukcje, porcjowanie i meal prep” dokłada istniejącym przepisom tylko znacznik „gotowe” – nie nadpisuje ręcznie ustawionego porcjowania, krojenia ani etapów meal prepu. Odhaczone zadania sesji zostają odhaczone, gdy etapy przepisu zmienią nazwę.
+
 ## 1.20.2
 - Lista „Możliwe duplikaty” w Produktach nie zwija się już po scaleniu pary ani po „Różne produkty” i zachowuje pozycję przewinięcia; przyciski „Zostaw „nazwa”” z liczbą przepisów (wyróżniona częściej używana nazwa), długa lista przewija się wewnątrz karty.
 

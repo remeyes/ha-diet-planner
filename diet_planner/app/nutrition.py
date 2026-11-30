@@ -207,9 +207,20 @@ def clean_prep_plan(raw, recipe):
             c["shares"][p] = round(c["shares"][p] / tot, 4)
     od = raw.get("on_day") or {}
     on_day = {"minutes": _int(od.get("minutes"), 0, 120, 10), "steps": text_list(od.get("steps"), 12)}
+    if isinstance(od.get("ready"), bool):  # w dniu posiłku tylko odgrzać / zjeść od razu
+        on_day["ready"] = od["ready"] and on_day["minutes"] <= READY_MINUTES
     if not comps and not on_day["steps"]:
         return None
     return {"components": comps, "on_day": on_day}
+
+
+READY_MINUTES = 5  # „gotowe”: w dniu posiłku najwyżej tyle minut (odgrzanie, wyjęcie z lodówki)
+
+
+def is_ready(pp):
+    """Danie po meal prepie jest gotowe do jedzenia: w dniu posiłku tylko odgrzać albo zjeść od razu."""
+    od = pp["on_day"]
+    return od["ready"] if isinstance(od.get("ready"), bool) else od["minutes"] <= READY_MINUTES
 
 
 def prep_plan_of(recipe):
@@ -229,7 +240,9 @@ def prep_plan_of(recipe):
 
 
 def needs_prep_plan(recipe):
-    return clean_prep_plan(recipe.get("prep_plan"), recipe) is None
+    """Brak rozbicia albo rozbicie sprzed oznaczania „gotowe do jedzenia” (`on_day.ready`)."""
+    pp = clean_prep_plan(recipe.get("prep_plan"), recipe)
+    return pp is None or "ready" not in pp["on_day"]
 
 
 # --- Przygotowanie składników (krojenie na początku gotowania) ------------------------

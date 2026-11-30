@@ -31,24 +31,36 @@ SERVING_RULES = """Porcjowanie (dwie osoby jedzą ten sam posiłek, ale w różn
 - Gdy wahasz się między "shared" a "individual" przy daniu gotowanym – wybierz "shared"."""
 
 
-PREP_RULES = """Meal prep (`prep_plan`) – rozbij danie na etapy do zrobienia wcześniej (w niedzielę na cały tydzień)
-i wykończenie na świeżo w dniu posiłku:
-- `components` – etapy, które można zrobić z wyprzedzeniem i przechować: bazy (ryż, kasza, makaron, ziemniaki),
-  sosy, pieczone/duszone mięso i warzywa, zupy, gulasze, pasty, dressingi, pokrojone twarde warzywa, owsianka nocna,
-  wymieszane suche składniki. Każdy etap: `name` (krótko, np. „Ryż”, „Sos pomidorowy”), `products` – DOKŁADNE nazwy
-  składników przepisu z listy, `shares` – tylko gdy ten sam składnik jest w dwóch etapach (np. cebula do sosu
-  i do surówki): wpisz go w oba etapy i podaj w każdym, jaka część ilości trafia do tego etapu (np. 0.5); zwykle
-  pusta lista. `steps` (krótko, bez gramatur, ale z nazwą każdego użytego składnika i przyprawy), `minutes`,
-  `equipment` (piekarnik, garnek, patelnia, blender, bez obróbki), `fridge_days` – ile dni etap bezpiecznie
-  wytrzyma w lodówce (ugotowane mięso, drób, ryż, kasze: 3–4; ryba i owoce morza: 1–2; zupy, sosy, gulasze: 3–4;
-  pokrojone twarde warzywa: 3–4; sałaty i miękkie owoce pokrojone: 1), `freezes` – czy dobrze znosi mrożenie
-  (sosy, zupy, gulasze, mięso duszone, kasze, ryż: tak; sałaty, surowe warzywa, ziemniaki gotowane, jajka, sosy
-  jogurtowe i majonezowe, makaron al dente: nie).
-- Na świeżo zostaw to, co traci jakość: smażenie mięsa/ryb na chrupko, jajka sadzone/jajecznica, omlety, tosty,
-  krojenie sałat i miękkich owoców, sosy jogurtowe, składanie kanapek i wrapów. Składniki użyte tylko na świeżo nie
-  trafiają do żadnego etapu.
-- `on_day` – wykończenie w dniu posiłku: `minutes` i `steps` (np. „Odgrzej ryż i sos”, „Usmaż kurczaka 6–7 min”).
-- Danie robione w całości na świeżo (np. jajecznica, owoc, jogurt) – pusta lista `components`, kroki w `on_day`.
+PREP_RULES = """Meal prep (`prep_plan`) – rozbij danie na etapy do zrobienia wcześniej (w niedzielnej sesji na cały
+tydzień albo w krótkiej sesji w środę wieczorem) i wykończenie w dniu posiłku. ZASADA: wszystko, co da się zrobić
+wcześniej bez utraty jakości, robimy w sesji – w tygodniu nie ma czasu na gotowanie. Gdy całe danie dobrze znosi
+przechowanie (tiramisu i inne desery warstwowe, owsianka nocna, sałatka w słoiku, pasta do kanapek, zupa, gulasz,
+zapiekanka, placuszki, muffinki), etap obejmuje także ZŁOŻENIE całego dania i spakowanie porcji do pojemników,
+a w dniu posiłku zostaje tylko odgrzanie albo wyjęcie z lodówki.
+- `components` – etapy robione z wyprzedzeniem: bazy (ryż, kasza, makaron, ziemniaki), sosy, pieczone/duszone mięso
+  i warzywa, zupy, gulasze, pasty, dressingi, pokrojone twarde warzywa, owsianka nocna, całe złożone dania (patrz
+  wyżej). Każdy etap to prawdziwa praca warta zrobienia wcześniej – NIE twórz osobnych etapów z drobiazgów (zaparzenie
+  kawy, wyciśnięcie cytryny, odmierzenie przypraw, odsączenie puszki): taki drobiazg to krok etapu, który go używa
+  (kawa do tiramisu – w etapie „Tiramisu”). Każdy etap: `name` (krótko, np. „Ryż”, „Sos pomidorowy”, „Tiramisu”),
+  `products` – DOKŁADNE nazwy składników przepisu z listy, `shares` – tylko gdy ten sam składnik jest w dwóch etapach
+  (np. cebula do sosu i do surówki): wpisz go w oba etapy i podaj w każdym, jaka część ilości trafia do tego etapu
+  (np. 0.5); zwykle pusta lista. `steps` (krótko, bez gramatur, ale z nazwą każdego użytego składnika i przyprawy),
+  `minutes`, `equipment` (piekarnik, garnek, patelnia, blender, bez obróbki), `fridge_days` – ile dni etap (albo
+  złożone danie) bezpiecznie wytrzyma w lodówce (ugotowane mięso, drób, ryż, kasze: 3–4; ryba i owoce morza: 1–2;
+  zupy, sosy, gulasze: 3–4; pokrojone twarde warzywa: 3–4; desery z serkiem/jogurtem, tiramisu: 2–3; owsianka nocna:
+  2–3; sałaty i miękkie owoce pokrojone: 1), `freezes` – czy dobrze znosi mrożenie (sosy, zupy, gulasze, mięso
+  duszone, kasze, ryż, placuszki, muffinki: tak; sałaty, surowe warzywa, ziemniaki gotowane, jajka, sosy jogurtowe
+  i majonezowe, desery z serkiem, makaron al dente: nie).
+- Na świeżo zostaw TYLKO to, co wyraźnie traci jakość albo bezpieczeństwo: smażenie mięsa/ryb na chrupko, jajka
+  sadzone/jajecznica, omlety, tosty, krojenie sałat i miękkich owoców (banan, awokado, jabłko bez zakwaszenia),
+  chrupiące posypki (orzechy, granola – dosyp przy jedzeniu), składanie kanapek i wrapów z mokrymi dodatkami.
+  Składniki użyte tylko na świeżo nie trafiają do żadnego etapu.
+- `on_day` – wykończenie w dniu posiłku: `minutes`, `steps` (np. „Odgrzej ryż i sos 2 min w mikrofali”, „Posyp
+  kakao”) i `ready` – true, gdy po sesji danie jest gotowe: w dniu posiłku tylko odgrzewasz, wyjmujesz z lodówki
+  albo dosypujesz posypkę (najwyżej 5 min, bez gotowania i krojenia). Takie dania nadają się na drugie śniadanie
+  i przekąski do pracy, więc gdy tylko się da, układaj etapy tak, żeby `ready` = true.
+- Danie robione w całości na świeżo (np. jajecznica) – pusta lista `components`, kroki w `on_day`, `ready` = false.
+  Danie bez gotowania gotowe od ręki (owoc, jogurt z owocem, baton) – pusta lista `components`, `ready` = true.
 
 Przygotowanie składników (`mise`) – aplikacja zbiera je z kilku dań i każe zrobić NA POCZĄTKU gotowania, raz dla
 wszystkich (np. cała cebula na trzy dania naraz), a przy każdym składniku pokazuje, JAK ma być pokrojony – żeby
@@ -135,9 +147,11 @@ PREP_PROPS = {"prep_plan": {"type": "object", "additionalProperties": False, "re
                                         "minutes": {"type": "integer"},
                                         "equipment": {"type": "string", "enum": list(nutrition.EQUIPMENT)},
                                         "fridge_days": {"type": "integer"}, "freezes": {"type": "boolean"}}}},
-                                "on_day": {"type": "object", "additionalProperties": False, "required": ["minutes", "steps"],
+                                "on_day": {"type": "object", "additionalProperties": False,
+                                           "required": ["minutes", "steps", "ready"],
                                            "properties": {"minutes": {"type": "integer"},
-                                                          "steps": {"type": "array", "items": {"type": "string"}}}}}}}
+                                                          "steps": {"type": "array", "items": {"type": "string"}},
+                                                          "ready": {"type": "boolean"}}}}}}
 MISE_PROPS = {"mise": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                                                   "required": ["product", "action", "cut"],
                                                   "properties": {"product": {"type": "string"},
@@ -282,8 +296,10 @@ def classify_serving(recipes, model=None):
         if pp:
             res["prep_plan"] = pp
         elif isinstance(it.get("prep_plan"), dict):  # model uznał, że wszystko na świeżo – zapamiętaj to
-            res["prep_plan"] = {"components": [], "on_day": {"minutes": int(r.get("time") or 15),
-                                                             "steps": nutrition.steps_list(r)}}
+            ready = (it["prep_plan"].get("on_day") or {}).get("ready")
+            res["prep_plan"] = {"components": [], "on_day": {
+                "minutes": int(r.get("time") or 15), "steps": nutrition.steps_list(r),
+                "ready": bool(ready)}}  # bez etapów: model ocenia, czy danie jest gotowe od ręki
         mise = nutrition.clean_mise(it.get("mise"), r)
         if mise is not None:
             res["mise"] = mise
