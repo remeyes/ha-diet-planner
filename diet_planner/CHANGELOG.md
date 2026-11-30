@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.21.1
+- iPad w poziomie: ekran Dziś w dwóch kolumnach (z lewej najbliższy posiłek, bilans i lista do zrobienia, z prawej plan dnia), szersza treść na dużych ekranach, Zakupy w trzech kolumnach, przyciski min. 44 px i większy tekst przy obsłudze palcem, podświetlenie po najechaniu tylko z myszą, menu zwinięte do ikon na mniejszych tabletach w poziomie i wysokość menu dopasowana do widocznego ekranu w Safari.
+
 ## 1.21.0
 - Nowy wygląd: paleta „piasek i granat” (jasny i ciemny motyw), krój Bricolage Grotesque dla nagłówków i liczb (dołączony lokalnie, działa bez internetu), liniowe ikony zamiast emoji, kolory z jednym znaczeniem (granat – akcje, osobne kolory dla każdej osoby, koral – tylko rzeczy wymagające reakcji).
 - Dziś: najbliższy posiłek na górze z przyciskami Gotuj, Porcje i Zamień danie; bilans kcal mówi, czyj cel się zmienił i o ile; meal prep, gotowanie na zapas, rozmrażanie i krojenie w jednej liście „Do zrobienia w kuchni”; posiłki na osi czasu z linią „teraz”; wieczorem podgląd jutra.

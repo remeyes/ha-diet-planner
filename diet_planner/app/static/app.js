@@ -448,6 +448,8 @@ function dayHtml(p, di, opt = {}) {
   if (mopen) h += cookBar(`${ic("knife")} Krojenie na dziś`, dd, dt) + miseCard(dayMise, prep ? "Najpierw przygotuj składniki na dziś (na świeżo)" : "Najpierw przygotuj składniki na dziś");
   // D3, D5: plan dnia jako oś czasu
   const R = recipeMap();
+  // I1: w poziomie (od ok. 1000 px) dwie kolumny – z lewej „teraz”, z prawej plan dnia; wężej jedna pod drugą
+  h = `<div class="daygrid"><div class="dg-left">${h}</div><div class="dg-right">`;
   h += `<section class="plan-day" aria-label="Plan dnia"><h2 class="sec">Plan dnia</h2><ol class="tl">`;
   day.meals.forEach((m, si) => {
     const slot = p.slots[m.slot], r = R[m.recipe];
@@ -465,7 +467,7 @@ function dayHtml(p, di, opt = {}) {
       <div class="meal-title"><small>${esc(slot.name)}${when ? ` · <b class="when">${when}</b>` : ""}</small><h3>${esc(niceName(m.name))}</h3>
       <div class="mrow">${portionBar(p, m, false)}${batch}</div></div>${CHEVRON}</div>${body}</article></li>`;
   });
-  return h + `</ol></section>`;
+  return h + `</ol></section></div></div>`;
 }
 function mealBody(p, day, m, si, key, r, prep) {
   const P = prodMap(), sp = m.split;
@@ -1843,6 +1845,13 @@ function toggleNav() {
   syncNavToggle();
 }
 syncNavToggle();
+// I6: dopóki nie wybierzesz ręcznie, menu dopasowuje się do szerokości (np. po obróceniu iPada)
+const NAV_AUTO = matchMedia("(min-width: 861px) and (max-width: 1179px)");
+NAV_AUTO.addEventListener?.("change", () => {
+  let pref = null; try { pref = localStorage.getItem("dp-nav"); } catch { /* tryb prywatny */ }
+  if (pref !== null) return;
+  $(".shell").classList.toggle("nav-collapsed", NAV_AUTO.matches); syncNavToggle();
+});
 document.addEventListener("keydown", e => {
   if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || !$("#modal").hidden) return;
   if (e.target.closest("input, textarea, select, [contenteditable]")) return;
