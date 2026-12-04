@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.23.0
+- Usuwanie wybranych dni z istniejącego planu: w menu planu „Usuń dni z planu” i w widoku dnia „Usuń ten dzień z planu”. Lista zakupów przelicza się od razu (odhaczenia pozostałych pozycji zostają), obiad na zapas zostaje w drugim dniu partii, a usunięty dzień można potem zaplanować od nowa.
+
 ## 1.22.0
 - Układanie planu na wybrane dni tygodnia: okno „Ułóż plan” pyta, na które dni (domyślnie N dni od dziś wg ustawienia „Domyślna długość planu”). Niezaznaczone dni zostają bez zmian razem z odhaczeniami zakupów, a dni bez planu są oznaczone „poza planem” z przyciskiem „Zaplanuj”.
 

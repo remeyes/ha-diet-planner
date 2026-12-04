@@ -560,6 +560,40 @@ def fmt_minutes(m):
     return f"{h} h {mm} min" if h and mm else f"{h} h" if h else f"{mm} min"
 
 
+def _off_note(plan):
+    """Wpis „Poza planem: …” w założeniach – zgodny z aktualnymi dniami planu."""
+    plan["assumptions"] = [a for a in plan.get("assumptions", []) if not a.startswith("Poza planem: ")]
+    off = [DAY_SHORT[d] for d, day in enumerate(plan["days"]) if is_off(day)]
+    if off:
+        plan["assumptions"].append("Poza planem: " + ", ".join(off) + ".")
+
+
+def drop_days(plan, days):
+    """Usuwa wybrane dni z planu (stają się „poza planem”). Obiad na zapas zostaje w pozostałych dniach
+    partii. Lista zakupów przelicza się z zachowaniem odhaczeń."""
+    days = [d for d in clean_days(days) if d < len(plan["days"]) and not is_off(plan["days"][d])]
+    if not days:
+        raise ValueError("Wybierz dni, które są w planie")
+    if all(is_off(day) or d in days for d, day in enumerate(plan["days"])):
+        raise ValueError("Nie można usunąć wszystkich dni – usuń cały plan")
+    prods = {p["name"]: p for p in storage.products()}
+    lib = {r["id"]: r for r in storage.recipes()}
+    changed = set()
+    for d in days:
+        for si in range(len(plan["days"][d]["meals"])):
+            changed |= _detach(plan, d, si)
+        for m in plan["days"][d]["meals"]:
+            m["recipe"], m["portions"] = None, {}
+            for k in ("split", "nutrition", "batch"):
+                m.pop(k, None)
+        plan["days"][d]["off"] = True
+        ((plan.get("agent") or {}).get("notes") or {}).pop(str(d), None)
+    for d in sorted(changed - set(days)):
+        assign_day(plan, d, lib, prods)
+    _off_note(plan)
+    return rebuild(plan)
+
+
 def _kept(keep, days, slots, grid, batch_of):
     """Przepisuje do siatki dania dni zachowanych z poprzedniego planu (po nazwie posiłku).
     Partie meal prepu przycina do dni zachowanych. Zwraca zbiór tych dni."""
@@ -692,9 +726,7 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None, days=N
     }
     for d in active:
         assign_day(plan, d, lib, prods)
-    if len(active) < 7:
-        off = [DAY_SHORT[d] for d in range(7) if d not in active]
-        plan["assumptions"].append("Poza planem: " + ", ".join(off) + ".")
+    _off_note(plan)
     if weekly:
         plan["prep_limit"] = prep_limit if prep_limit in PREP_LIMITS else DEFAULT_PREP_LIMIT
         if plan["prep_limit"]:

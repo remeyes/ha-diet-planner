@@ -278,6 +278,27 @@ function defaultGenDays() {  // N dni z ustawień – w bieżącym tygodniu od d
   const n = Math.max(1, Math.min(7, S.data.plan_length || 7)), start = S.week === isoWeek(new Date()) ? weekdayIdx() : 0;
   return Array.from({ length: Math.min(7, start + n) - start }, (_, i) => start + i);
 }
+const activeDays = p => p.days.map((d, i) => d.off ? -1 : i).filter(i => i >= 0);
+function dropSheet(day) {  // D3: usuwanie wybranych dni z istniejącego planu
+  const p = S.plan, act = activeDays(p);
+  S.dropDays = day != null && act.includes(day) ? [day] : [];
+  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Usuń dni z planu</h2>
+    <p class="sub">Zaznacz dni, których nie planujesz (np. wyjazd).</p>
+    <div class="filters daypick">${p.days.map((d, i) => d.off
+      ? `<button class="off-day" disabled title="Ten dzień jest już poza planem">${SHORT_DAYS[i]} <small>${+d.date.slice(8)}</small></button>`
+      : `<button class="danger" data-act="droppick" data-d="${i}" aria-pressed="false">${SHORT_DAYS[i]} <small>${+d.date.slice(8)}</small></button>`).join("")}</div>
+    <p class="sub">Dania z tych dni znikną, a lista zakupów zmniejszy się o ich składniki (odhaczenia pozostałych pozycji zostają). Obiad na zapas z innym dniem zostaje w tamtym dniu. Dzień możesz potem zaplanować od nowa.</p>
+    <p class="alert dropErr" hidden></p>
+    <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" data-act="close">Anuluj</button>
+      <button class="btn danger" data-act="dodrop"></button></div>`);
+  renderDropDays();
+}
+function renderDropDays() {
+  $$("#modal [data-act=droppick]").forEach(b => { const on = S.dropDays.includes(+b.dataset.d); b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
+  const n = S.dropDays.length, btn = $("#modal [data-act=dodrop]");
+  if (btn) btn.textContent = n ? `Usuń ${n} ${plural(n, "dzień", "dni", "dni")}` : "Usuń dni";
+  const e = $("#modal .dropErr"); if (e) e.hidden = true;
+}
 function renderGenDays() {
   $$("#modal [data-act=daypick]").forEach(b => { const on = S.genDays.includes(+b.dataset.d); b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
   const e = $("#modal .daysErr"); if (e && S.genDays.length) e.hidden = true;
@@ -326,7 +347,8 @@ function viewWeek() {
     return h + `<div class="daynav"><button class="btn small ghost" data-act="backweek">← Tydzień</button><span class="spacer"></span>
       <button class="btn ghost icon" data-act="day" data-i="${i - 1}" ${i ? "" : "disabled"} aria-label="Poprzedni dzień">‹</button>
       <b>${esc(d.name)} ${shortDate(d.date)}</b>
-      <button class="btn ghost icon" data-act="day" data-i="${i + 1}" ${i < p.days.length - 1 ? "" : "disabled"} aria-label="Następny dzień">›</button></div>` + dayHtml(p, i);
+      <button class="btn ghost icon" data-act="day" data-i="${i + 1}" ${i < p.days.length - 1 ? "" : "disabled"} aria-label="Następny dzień">›</button></div>` + dayHtml(p, i)
+      + (!d.off && activeDays(p).length > 1 ? `<div class="row dropday"><span class="spacer"></span><button class="btn small danger" data-act="dropsheet" data-day="${i}">Usuń ten dzień z planu</button></div>` : "");
   }
   h += cookingCard(p);
   if (p.warnings.length && !staleText(p)) h += `<details class="alert"><summary>${p.warnings.length === 1 ? "1 uwaga do planu" : p.warnings.length + " uwagi do planu"}</summary>${p.warnings.map(w => `<p>${esc(w)}</p>`).join("")}</details>`;
@@ -539,6 +561,7 @@ function planMenu() {
     <div class="pick">
       <button data-act="refreshplan"><b>⟳ Przelicz porcje</b><br><small>Te same dania, aktualne ustawienia posiłków i cele kcal. Odhaczone zakupy zostają.</small></button>
       <button data-act="plansheet" data-again="1"><b>↻ Ułóż plan od nowa</b><br><small>Nowe dania na cały tydzień – generator albo agent diety.</small></button>
+      ${activeDays(p).length > 1 ? `<button data-act="dropsheet"><b>✕ Usuń dni z planu</b><br><small>Np. wyjazd – dania z tych dni znikną, a lista zakupów się przeliczy.</small></button>` : ""}
       <a class="pickbtn" href="api/plans/${p.week}/export.md" download="${p.week}.md"><b>⤓ Pobierz plan</b><br><small>Plik Markdown z planem, przepisami i listą zakupów.</small></a>
     </div>
     ${p.agent ? `<details class="info"><summary>🧠 Dlaczego taki plan</summary>${p.agent.wishes ? `<p class="sub">Życzenia: ${esc(p.agent.wishes)}</p>` : ""}<p>${esc(p.agent.summary)}</p>
@@ -1649,6 +1672,18 @@ document.addEventListener("click", e => {
     misecard: () => { const k = t.dataset.key; S.miseOpen.has(k) ? S.miseOpen.delete(k) : S.miseOpen.add(k); render(); },
     godept: () => document.getElementById(t.dataset.id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
     rprodopen: () => { S.rprodOpen = !S.rprodOpen; render(); if (S.rprodOpen) $("[data-input=rprod]")?.focus(); },
+    dropsheet: () => dropSheet(t.dataset.day != null ? +t.dataset.day : null),
+    droppick: () => { const d = +t.dataset.d; S.dropDays = S.dropDays.includes(d) ? S.dropDays.filter(x => x !== d) : [...S.dropDays, d].sort(); renderDropDays(); },
+    dodrop: () => guard(async () => {
+      const e = $("#modal .dropErr"), n = S.dropDays.length;
+      const msg = !n ? "Zaznacz co najmniej jeden dzień." : n >= activeDays(S.plan).length ? "Nie można usunąć wszystkich dni – usuń cały plan." : "";
+      if (msg) { e.textContent = msg; e.hidden = false; return; }
+      const names = S.dropDays.map(d => S.plan.days[d].short).join(", ");
+      t.disabled = true;
+      setPlan(await api(`api/plans/${S.week}/drop_days`, { days: S.dropDays }));
+      if (typeof S.wday === "number" && S.dropDays.includes(S.wday)) S.wday = null;
+      closeModal(); render(); toast(`Usunięto z planu: ${names}. Lista zakupów przeliczona.`);
+    }).finally(() => { if (t.isConnected) t.disabled = false; }),
     plansheet: () => planSheet(!!t.dataset.again, t.dataset.day != null ? +t.dataset.day : null),
     daypick: () => { const d = +t.dataset.d; S.genDays = S.genDays.includes(d) ? S.genDays.filter(x => x !== d) : [...S.genDays, d].sort(); renderGenDays(); },
     dayset: () => { S.genDays = t.dataset.set === "all" ? [0, 1, 2, 3, 4, 5, 6] : defaultGenDays(); renderGenDays(); },

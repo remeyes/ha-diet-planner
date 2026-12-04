@@ -294,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
                 m = re.match(r"^/api/products/(rename|merge|delete)$", p)
                 if m:
                     return self._send(200, self._product_action(m.group(1), body))
-                m = re.match(r"^/api/plans/(\d{4}-W\d{2})/(generate|swap|move|shopping|delete|quick|invent|refresh)$", p)
+                m = re.match(r"^/api/plans/(\d{4}-W\d{2})/(generate|swap|move|shopping|delete|quick|invent|refresh|drop_days)$", p)
                 if m:
                     return self._plan_action(m.group(1), m.group(2), body)
             self._send(404, {"error": "Nie znaleziono"})
@@ -399,6 +399,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self._quick(plan, action, body))
         if action == "refresh":
             return self._send(200, save_plan(planner.refresh(plan)))
+        if action == "drop_days":
+            return self._send(200, save_plan(planner.drop_days(plan, body.get("days"))))
         if action == "move":
             plan = planner.move(plan, int(body["day"]), int(body["slot"]), int(body["to_day"]),
                                 body.get("mode") or "swap")

@@ -721,6 +721,9 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .filters.daypick { margin-bottom: 6px; }
 .filters.daypick button.past:not(.active) { color: var(--muted); text-decoration: line-through; }
 .daysets { gap: 6px; margin-bottom: 4px; }
+.filters.daypick button.danger.active { background: var(--warn); border-color: var(--warn); color: var(--card); }
+.filters.daypick button.off-day { border-style: dashed; color: var(--muted); cursor: default; }
+.dropday { margin: 14px 0 4px; }
 .wm-k { display: flex; flex-direction: column; gap: 4px; justify-content: center; font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .kd { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .kd b.pc { color: var(--pct); font-weight: 650; }
