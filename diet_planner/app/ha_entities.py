@@ -110,7 +110,7 @@ def build_today(date=None):
     if nxt and nxt.get("prep_mode") == "weekly":
         base["prep_sessions"] += [_session(s, nxt["week"]) for s in (nxt.get("prep") or {}).get("sessions", [])
                                   if s["day"] < 0]
-    if not plan:
+    if not plan or planner.is_off(plan["days"][di]):
         return {"state": NO_PLAN, **base}
     lib, prods = _libs()
     day = plan["days"][di]
@@ -138,6 +138,8 @@ def build_next_meal(now=None):
             continue
         di = date.weekday()
         for m in plan["days"][di]["meals"]:
+            if not m.get("recipe"):  # dzień poza planem albo pusty posiłek
+                continue
             t = _minutes(plan["slots"][m["slot"]].get("time"))
             if offset or t is None or t + NEXT_GRACE >= nm:
                 lib, prods = _libs()

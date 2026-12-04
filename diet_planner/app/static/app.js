@@ -267,6 +267,21 @@ function emptyPlan(text) {
   return `<div class="card empty"><div class="big">🗓️</div><h2 style="justify-content:center">Brak planu na ten tydzień</h2>
     <p>${text}</p><button class="btn primary" data-act="plansheet">Ułóż plan</button></div>`;
 }
+function offDayHtml(di) {  // dzień tygodnia bez planu (ułożono plan tylko na część dni)
+  return `<div class="card empty"><h2 style="justify-content:center">Ten dzień jest poza planem</h2>
+    <p>Plan ułożono na inne dni tego tygodnia. Możesz dopisać ten dzień – pozostałe zostaną bez zmian.</p>
+    <button class="btn primary" data-act="plansheet" data-day="${di}">Zaplanuj</button></div>`;
+}
+const SHORT_DAYS = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
+function weekdayIdx(d = new Date()) { return (d.getDay() + 6) % 7; }
+function defaultGenDays() {  // N dni z ustawień – w bieżącym tygodniu od dziś, w innych od poniedziałku
+  const n = Math.max(1, Math.min(7, S.data.plan_length || 7)), start = S.week === isoWeek(new Date()) ? weekdayIdx() : 0;
+  return Array.from({ length: Math.min(7, start + n) - start }, (_, i) => start + i);
+}
+function renderGenDays() {
+  $$("#modal [data-act=daypick]").forEach(b => { const on = S.genDays.includes(+b.dataset.d); b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
+  const e = $("#modal .daysErr"); if (e && S.genDays.length) e.hidden = true;
+}
 async function loadNextPrep() {
   // W niedzielę „Dziś” pokazuje sesję meal prepu z planu na następny tydzień.
   S.nextPrep = null;
@@ -291,6 +306,7 @@ function viewToday() {
   if (!p) return h + (extra.length ? `<section class="todo">${extra.join("")}</section>` : "") + emptyPlan("Ułóż plan na ten tydzień – aplikacja dobierze dania, przeliczy porcje i przygotuje listę zakupów.");
   const di = p.days.findIndex(d => d.date === today);
   if (di < 0) return h + `<div class="card empty"><p>Dzisiejszego dnia nie ma w planie.</p><a class="btn" href="#/tydzien">Zobacz tydzień</a></div>`;
+  if (p.days[di].off) return h + (extra.length ? `<section class="todo">${extra.join("")}</section>` : "") + offDayHtml(di);
   S.day = di;
   return h + dayHtml(p, di, { extra, stale: true });
 }
@@ -323,6 +339,8 @@ function viewWeek() {
   h += `<div class="legend">${anyBatch ? `<span><i class="sw"></i>obiad gotowany raz na kilka dni</span>` : ""}<span><i class="dot ok"></i>kcal w granicy ±${String(tol).replace(".", ",")}% celu</span><span><i class="dot off"></i>poza granicą</span></div>`;
   h += weekMatrix(p, kcalDots);
   h += `<div class="weekgrid">${p.days.map((d, i) => {
+    if (d.off) return `<div class="card dayrow off ${d.date === today ? "today" : ""}"><div class="dr-head"><b>${esc(d.name)}</b><span class="sub">${shortDate(d.date)}</span><span class="spacer"></span>
+      <span class="sub">poza planem</span><button class="btn small ghost" data-act="plansheet" data-day="${i}">Zaplanuj</button></div></div>`;
     const fresh = prep?.fresh?.[String(i)] || {};
     return `<div class="card dayrow ${d.date === today ? "today" : ""}" data-act="day" data-i="${i}" role="button" tabindex="0">
       <div class="dr-head"><b>${esc(d.name)}</b><span class="sub">${shortDate(d.date)}</span>${d.date === today ? '<span class="chip on">dziś</span>' : ""}<span class="spacer"></span>
@@ -352,7 +370,11 @@ function weekMatrix(p, kcalDots) {  // T1: dni w wierszach, pory posiłków w ko
     + `<div class="wm-h" style="grid-row:1;grid-column:${ns + 2}">kcal</div>`;
   p.days.forEach((d, di) => {
     const row = di + 2, fresh = prep?.fresh?.[String(di)] || {}, isT = d.date === today;
-    h += `<button class="wm-d ${isT ? "today" : ""}" style="grid-row:${row};grid-column:1" data-act="day" data-i="${di}"><b>${esc(d.name)}</b><small>${shortDate(d.date)}${isT ? ", dziś" : ""}</small></button>`;
+    h += `<button class="wm-d ${isT ? "today" : ""} ${d.off ? "off" : ""}" style="grid-row:${row};grid-column:1" data-act="day" data-i="${di}"><b>${esc(d.name)}</b><small>${shortDate(d.date)}${isT ? ", dziś" : ""}</small></button>`;
+    if (d.off) {
+      h += `<div class="wm-off" style="grid-row:${row};grid-column:2 / span ${ns + 1}"><span>poza planem</span><button class="btn small ghost" data-act="plansheet" data-day="${di}">Zaplanuj</button></div>`;
+      return;
+    }
     d.meals.forEach(m => {
       const b = !prep && m.batch?.length > 1 ? m.batch : null;
       const run = b && b.every((x, j) => !j || x === b[j - 1] + 1);
@@ -401,9 +423,9 @@ function heroHtml(p, day, di, next) {
         <button class="btn" data-act="swap" data-slot="${next}">${ic("swap")} Zamień danie</button></div></section>`;
   }
   // D6: po ostatnim posiłku – co jutro
-  const nd = p.days[di + 1], first = nd?.meals[0];
+  const nd = p.days[di + 1], first = nd?.off ? null : nd?.meals[0];
   return `<section class="hero done" aria-label="Jutro"><p class="hero-when">Wszystkie posiłki na dziś za Wami</p>
-    <h2>${first ? `Jutro o ${esc(p.slots[first.slot].time || "")}: ${esc(niceName(first.name))}` : "Jutro zaczyna się nowy tydzień"}</h2>
+    <h2>${first ? `Jutro o ${esc(p.slots[first.slot].time || "")}: ${esc(niceName(first.name))}` : nd ? "Jutro jest poza planem" : "Jutro zaczyna się nowy tydzień"}</h2>
     <div class="row">${nd ? `<button class="btn primary" data-act="gotoday" data-i="${di + 1}">Pokaż jutro</button>`
       : `<button class="btn primary" data-act="openweek" data-w="${shiftWeek(p.week, 1)}">Pokaż przyszły tydzień</button>`}
       <a class="btn" href="#/zakupy">Lista zakupów</a></div></section>`;
@@ -422,6 +444,7 @@ function balanceHtml(p, day, stale) {  // D4: bilans kcal względem aktualnego c
 }
 function dayHtml(p, di, opt = {}) {
   S.day = di;
+  if (p.days[di].off) return offDayHtml(di);
   const today = todayIso(), day = p.days[di], isToday = day.date === today;
   const prep = p.prep_mode === "weekly" ? p.prep : null;
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -721,7 +744,7 @@ let MV = null;
 function moveSheet(si, mode) {
   MV = { slot: si, mode: mode || "swap" };
   const p = S.plan, m = p.days[S.day].meals[si], slot = p.slots[si], copy = MV.mode === "copy";
-  const days = p.days.map((d, di) => ({ d, di })).filter(x => x.di !== S.day);
+  const days = p.days.map((d, di) => ({ d, di })).filter(x => x.di !== S.day && !x.d.off);
   openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Inny dzień: ${esc(slot.name)}</h2>
     <p class="sub">${esc(p.days[S.day].name)}: <b>${esc(niceName(m.name))}</b>.
       ${copy ? "Wybrany dzień dostanie to samo danie, ten dzień zostaje bez zmian." : "Danie zamieni się miejscami z tym, co jest w wybranym dniu."}
@@ -1125,10 +1148,20 @@ function textSheet() {
     <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" data-act="close">Anuluj</button>
     <button class="btn primary" data-act="dotext" ${S.data.ai?.available ? "" : "disabled"}>Utwórz szkic</button></div>`);
 }
-function planSheet(again) {
+function planSheet(again, day) {
   const a = S.data.ai || {};
+  S.genDays = day != null ? [day] : defaultGenDays();
+  const ws = weekStart(S.week), cur = S.week === isoWeek(new Date()), td = weekdayIdx(), n = S.data.plan_length || 7;
+  const label = i => { const d = new Date(ws); d.setUTCDate(ws.getUTCDate() + i); return `${SHORT_DAYS[i]} <small>${d.getUTCDate()}</small>`; };
+  const hasPlan = !!S.plan && S.planWeek === S.week;
   openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${again ? "Ułóż plan od nowa" : "Ułóż plan"} · ${S.week.replace("-", " ")}</h2>
-    ${again ? '<p class="sub">Obecny plan i odhaczenia na liście zakupów zostaną zastąpione.</p>' : ""}
+    <label class="l" style="margin-top:8px">Na które dni?</label>
+    <div class="filters daypick">${[0, 1, 2, 3, 4, 5, 6].map(i => { const on = S.genDays.includes(i);
+      return `<button class="${on ? "active" : ""} ${cur && i < td ? "past" : ""}" data-act="daypick" data-d="${i}" aria-pressed="${on}">${label(i)}</button>`; }).join("")}</div>
+    <div class="row daysets"><button class="btn small ghost" data-act="dayset" data-set="default">${cur ? "Od dziś" : "Domyślnie"} (${n} ${plural(n, "dzień", "dni", "dni")})</button>
+      <button class="btn small ghost" data-act="dayset" data-set="all">Cały tydzień</button></div>
+    <p class="sub">Domyślna długość planu pochodzi z Ustawień („Domyślna długość planu”).${hasPlan ? " Niezaznaczone dni zostają bez zmian, razem z odhaczeniami na liście zakupów; zaznaczenie całego tygodnia zastępuje cały plan." : ""}</p>
+    <p class="alert daysErr" hidden>Zaznacz co najmniej jeden dzień.</p>
     <label class="l" style="margin-top:8px">Meal prep w tym tygodniu</label>
     <div class="filters prepmodes">${[["none", "Bez meal prepu"], ["every2", "Obiady co 2 dni"], ["weekly", "Cały tydzień w niedzielę"]].map(([k, v]) =>
       `<button class="${(S.prepMode ||= S.plan?.prep_mode || S.data.prep_mode_default || "every2") === k ? "active" : ""}" data-act="prepmode" data-m="${k}">${v}</button>`).join("")}</div>
@@ -1616,11 +1649,14 @@ document.addEventListener("click", e => {
     misecard: () => { const k = t.dataset.key; S.miseOpen.has(k) ? S.miseOpen.delete(k) : S.miseOpen.add(k); render(); },
     godept: () => document.getElementById(t.dataset.id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
     rprodopen: () => { S.rprodOpen = !S.rprodOpen; render(); if (S.rprodOpen) $("[data-input=rprod]")?.focus(); },
-    plansheet: () => planSheet(!!t.dataset.again),
+    plansheet: () => planSheet(!!t.dataset.again, t.dataset.day != null ? +t.dataset.day : null),
+    daypick: () => { const d = +t.dataset.d; S.genDays = S.genDays.includes(d) ? S.genDays.filter(x => x !== d) : [...S.genDays, d].sort(); renderGenDays(); },
+    dayset: () => { S.genDays = t.dataset.set === "all" ? [0, 1, 2, 3, 4, 5, 6] : defaultGenDays(); renderGenDays(); },
     dogenerate: () => guard(async () => {
+      if (!S.genDays?.length) { const e = $("#modal .daysErr"); if (e) e.hidden = false; return; }
       const mode = t.dataset.mode, wishes = $("#g-wishes")?.value || "";
       t.disabled = true; t.textContent = mode === "agent" ? "Agent układa plan…" : "Układam…";
-      setPlan(await api(`api/plans/${S.week}/generate`, { seed: Date.now(), mode, wishes, prep_mode: S.prepMode, prep_limit: S.prepLimit ?? 120 }));
+      setPlan(await api(`api/plans/${S.week}/generate`, { seed: Date.now(), mode, wishes, prep_mode: S.prepMode, prep_limit: S.prepLimit ?? 120, days: S.genDays }));
       S.data.weeks = [...new Set([...S.data.weeks, S.week])].sort(); S.wday = null; closeModal(); render();
       toast(mode === "agent" ? "Agent diety ułożył plan" : "Plan gotowy");
     }).finally(() => { if (t.isConnected) { t.disabled = false; } }),

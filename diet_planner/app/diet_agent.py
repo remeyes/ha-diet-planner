@@ -85,11 +85,28 @@ def _prefs(person):
     return "\n".join(lines) or "  - (brak wpisanych preferencji)"
 
 
-def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches, weekly=False, prep_limit=0):
+def _kept_lines(keep, days, lib_names):
+    """Dania dni, które zostają z poprzedniego planu – żeby agent ich nie powtarzał."""
+    out = []
+    for d, day in enumerate((keep or {}).get("days", [])[:7]):
+        if d in days or planner.is_off(day):
+            continue
+        names = [lib_names.get(m.get("recipe"), m.get("name") or "") for m in day["meals"] if m.get("recipe")]
+        if names:
+            out.append(f"  - {planner.DAY_NAMES[d]}: " + ", ".join(names))
+    return out
+
+
+def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches, weekly=False, prep_limit=0,
+                 days=None, kept=()):
     dates = planner.week_dates(week)
+    days = list(range(7)) if days is None else days
     sf = st["fields"]
     parts = [f"Tydzień {week}: {dates[0].isoformat()} – {dates[-1].isoformat()}, sezon: {SEASON[dates[0].month]}."]
-    parts.append("Dni: " + ", ".join(f"{i}={planner.DAY_NAMES[i]}" for i in range(7)) + ".")
+    parts.append("Dni do zaplanowania: " + ", ".join(f"{i}={planner.DAY_NAMES[i]} {dates[i]:%d.%m}" for i in days) + ".")
+    if kept:
+        parts.append("Pozostałe dni tygodnia mają już ustalone dania (nie zmieniaj ich, unikaj powtórzeń):\n"
+                     + "\n".join(kept))
     parts.append("Posiłki (slot = indeks): " + ", ".join(
         f"{i}={s['name']} ({planner.SLOT_LABEL[s['slot']]}, {round(s['share'] * 100)}% kcal{', ' + s['time'] if s['time'] else ''})"
         for i, s in enumerate(slots)) + ".")
@@ -118,8 +135,8 @@ def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches
     for s, lst in cands.items():
         parts.append(f"Kandydaci – {planner.SLOT_LABEL[s]} (id | nazwa | czas | kcal porcji bazowej/białko | uwagi):\n" +
                      "\n".join("- " + _describe(r, hist, prods) for r in lst))
-    parts.append("Zwróć dla każdego dnia (0–6) wybór dania dla każdego slotu oraz jedno zdanie uzasadnienia dnia, "
-                 "a także 2–4 zdania podsumowania tygodnia.")
+    parts.append("Zwróć dla każdego dnia do zaplanowania (" + ", ".join(map(str, days)) + ") wybór dania dla każdego "
+                 "slotu oraz jedno zdanie uzasadnienia dnia, a także 2–4 zdania podsumowania planu.")
     return "\n\n".join(parts)
 
 
@@ -136,22 +153,23 @@ def _schema(n_slots):
                             "properties": {"slot": {"type": "integer"}, "recipe": {"type": "string"}}}}}}}}}
 
 
-def merge_menu(answer, slots, cands, fallback, batches, prep):
-    """Łączy odpowiedź modelu z menu zapasowym. Zwraca (menu, liczba poprawek, notatki dni)."""
+def merge_menu(answer, slots, cands, fallback, batches, prep, days=None):
+    """Łączy odpowiedź modelu z menu zapasowym (tylko dni `days`). Zwraca (menu, liczba poprawek, notatki dni)."""
+    days = list(range(7)) if days is None else days
     allowed = {s: {r["id"] for r in lst} for s, lst in cands.items()}
     menu = [list(row) for row in fallback]
     fixed, notes = 0, {}
     chosen = {}
     for d in answer.get("days", []):
         di = d.get("day")
-        if not isinstance(di, int) or not 0 <= di < 7:
+        if not isinstance(di, int) or di not in days:
             continue
         notes[di] = (d.get("note") or "").strip()
         for m in d.get("meals", []):
             si = m.get("slot")
             if isinstance(si, int) and 0 <= si < len(slots):
                 chosen[(di, si)] = m.get("recipe")
-    for di in range(7):
+    for di in days:
         for si, s in enumerate(slots):
             rid = chosen.get((di, si))
             if rid in allowed.get(s["slot"], set()):
@@ -168,7 +186,7 @@ def merge_menu(answer, slots, cands, fallback, batches, prep):
     return menu, fixed, notes
 
 
-def generate(week, wishes="", seed=None, prep_mode=None, prep_limit=None):
+def generate(week, wishes="", seed=None, prep_mode=None, prep_limit=None, days=None, keep=None):
     ppl, st = planner.people(), planner.settings()
     slots = planner.meal_slots(st)
     prods = nutrition.products_map()
@@ -177,18 +195,22 @@ def generate(week, wishes="", seed=None, prep_mode=None, prep_limit=None):
     hist = _history(week)
     prep_mode = prep_mode if prep_mode in planner.PREP_MODES else planner.prep_mode_default(st)
     prep = prep_mode != "none"
-    batches = [[0, 1], [2, 3], [4, 5], [6]] if prep else [[d] for d in range(7)]
+    days = planner.clean_days(days)
+    batches = planner.make_batches(days, prep)
 
     limit = prep_limit if prep_limit in planner.PREP_LIMITS else planner.DEFAULT_PREP_LIMIT
-    base = planner.generate(week, seed=seed, prep_mode=prep_mode, prep_limit=limit)  # zapasowe menu z kodu
+    base = planner.generate(week, seed=seed, prep_mode=prep_mode, prep_limit=limit,
+                            days=days, keep=keep)  # zapasowe menu z kodu
     fallback = [[m["recipe"] for m in d["meals"]] for d in base["days"]]
 
+    kept = _kept_lines(keep, days, {r["id"]: r["name"] for r in recipes})
     prompt = build_prompt(week, wishes or "", ppl, st, slots, cands, hist, prods, prep, batches,
-                          weekly=prep_mode == "weekly", prep_limit=limit)
+                          weekly=prep_mode == "weekly", prep_limit=limit, days=days, kept=kept)
     answer = ai.ask_json([{"type": "text", "text": prompt}], _schema(len(slots)), purpose="agent diety",
                          task="diet", effort="medium", max_tokens=16000, system=SYSTEM)
-    menu, fixed, notes = merge_menu(answer, slots, cands, fallback, batches, prep)
-    plan = planner.generate(week, menu=menu, prep_mode=prep_mode, prep_limit=limit)  # kod pilnuje limitu
+    menu, fixed, notes = merge_menu(answer, slots, cands, fallback, batches, prep, days)
+    plan = planner.generate(week, menu=menu, prep_mode=prep_mode, prep_limit=limit,
+                            days=days, keep=keep)  # kod pilnuje limitu
     plan["agent"] = {"model": ai.used_model(), "summary": (answer.get("summary") or "").strip(),
                      "notes": {str(k): v for k, v in notes.items() if v}, "wishes": wishes or "",
                      "replaced": fixed, "at": datetime.datetime.now().isoformat(timespec="seconds")}

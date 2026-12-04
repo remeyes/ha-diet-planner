@@ -30,6 +30,7 @@ S = {
     "weekday": "Organizacja gotowania / Czas na gotowanie w dni robocze",
     "weekend": "Organizacja gotowania / Czas na gotowanie w weekend",
     "prep": "Organizacja gotowania / Meal prep / gotowanie na zapas",
+    "length": "Plan / Domyślna długość planu",
 }
 ACTIVITY = [("bardzo", 1.9), ("wysok", 1.725), ("umiark", 1.55), ("lekk", 1.375), ("siedz", 1.2)]
 ALLERGEN_WORDS = {
@@ -374,6 +375,48 @@ def current_week(date=None):
 PREP_MODES = ("none", "every2", "weekly")
 
 
+def plan_length(st):
+    """Domyślna długość planu z ustawień (1–7 dni; plan obejmuje jeden tydzień)."""
+    n = num(st["fields"].get(S["length"]))
+    return max(1, min(7, int(n))) if n else 7
+
+
+def default_days(st, week, today=None):
+    """Dni do ułożenia domyślnie: N dni z ustawień – w bieżącym tygodniu od dziś, w innych od poniedziałku."""
+    today = today or datetime.date.today()
+    start = today.weekday() if current_week(today) == week else 0
+    return list(range(start, min(7, start + plan_length(st))))
+
+
+def clean_days(days):
+    """Lista dni (0–6) z zapytania; None = cały tydzień."""
+    if days is None:
+        return list(range(7))
+    out = sorted({int(d) for d in days if isinstance(d, int) and not isinstance(d, bool) and 0 <= d < 7})
+    if not out:
+        raise ValueError("Wybierz co najmniej jeden dzień planu")
+    return out
+
+
+def make_batches(active, prep):
+    """Partie obiadów: przy meal prepie pary kolejnych układanych dni (samotny dzień = partia 1-dniowa)."""
+    if not prep:
+        return [[d] for d in active]
+    runs, out = [], []
+    for d in active:
+        if runs and runs[-1][-1] == d - 1:
+            runs[-1].append(d)
+        else:
+            runs.append([d])
+    for run in runs:
+        out += [run[i:i + 2] for i in range(0, len(run), 2)]
+    return out
+
+
+def is_off(day):
+    return bool(day.get("off"))
+
+
 def prep_mode_default(st):
     v = (st["fields"].get(S["prep"]) or "tak").lower()
     if any(w in v for w in ("tydzie", "tydzień", "niedziel", "cały", "caly")):
@@ -433,7 +476,7 @@ def _sunday_minutes(plan, lib, prods):
     return ses["minutes"] if ses else 0
 
 
-def fit_prep_limit(plan, lib, prods, ok, lim_wd, rng, max_steps=25):
+def fit_prep_limit(plan, lib, prods, ok, lim_wd, rng, max_steps=25, frozen=()):
     """Zamienia najbardziej pracochłonne (w niedzielę) dania na prostsze, aż sesja zmieści się w limicie.
     Dotyczy całych partii meal prepu i wszystkich wystąpień danego dania w tygodniu."""
     limit = plan["prep_limit"]
@@ -460,6 +503,8 @@ def fit_prep_limit(plan, lib, prods, ok, lim_wd, rng, max_steps=25):
                     continue
                 s = plan["slots"][m["slot"]]
                 days_of = m.get("batch") or [d]
+                if any(dd in frozen for dd in days_of):  # dni zachowane z poprzedniego planu nie zmieniają się
+                    continue
                 taken = {x["recipe"] for dd in days_of for x in plan["days"][dd]["meals"]}
                 cands = [r for r in ok if s["slot"] in r["slots"] and r["id"] not in taken
                          and _sunday_cost(r) < cost * 0.6]
@@ -515,8 +560,32 @@ def fmt_minutes(m):
     return f"{h} h {mm} min" if h and mm else f"{h} h" if h else f"{mm} min"
 
 
-def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
+def _kept(keep, days, slots, grid, batch_of):
+    """Przepisuje do siatki dania dni zachowanych z poprzedniego planu (po nazwie posiłku).
+    Partie meal prepu przycina do dni zachowanych. Zwraca zbiór tych dni."""
+    if not keep:
+        return set()
+    kept = {d for d, day in enumerate(keep.get("days", [])[:7]) if d not in days and not is_off(day)}
+    idx = {s["name"].strip().lower(): si for si, s in enumerate(slots)}
+    old_slots = keep.get("slots") or []
+    for d in kept:
+        for m in keep["days"][d]["meals"]:
+            name = old_slots[m["slot"]]["name"].strip().lower() if m["slot"] < len(old_slots) else ""
+            si = idx.get(name)
+            if si is None:
+                continue
+            grid[d][si] = m.get("recipe")
+            b = [x for x in (m.get("batch") or []) if x in kept]
+            if len(b) > 1:
+                batch_of[(d, si)] = b
+    return kept
+
+
+def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None, days=None, keep=None):
+    """`days` – dni (0–6) do ułożenia (None = cały tydzień); `keep` – dotychczasowy plan, z którego
+    pozostałe dni przechodzą bez zmian. Dni ani układane, ani zachowane są „poza planem” (off)."""
     ppl, st = people(), settings()
+    days = clean_days(days)
     slots = meal_slots(st)
     prods = {p["name"]: p for p in storage.products()}
     lib = {r["id"]: r for r in storage.recipes()}
@@ -537,12 +606,19 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
         return int(rt.get("down", 0)) - int(rt.get("up", 0)) >= 2
 
     ok = [r for r in lib.values() if recipe_ok(r, excl, prods) and not disliked(r)]
-    batches = [[0, 1], [2, 3], [4, 5], [6]] if prep else [[d] for d in range(7)]
+    batches = make_batches(days, prep)
     grid = [[None] * len(slots) for _ in range(7)]
     batch_of = {}
+    kept = _kept(keep, days, slots, grid, batch_of)
+    active = sorted(set(days) | kept)
+    used = {}
+    for d in kept:
+        for rid in grid[d]:
+            if rid:
+                used[rid] = used.get(rid, 0) + 1
 
     if menu:
-        for d in range(7):
+        for d in days:
             for si in range(len(slots)):
                 grid[d][si] = menu[d][si] if si < len(menu[d]) else None
         for si, s in enumerate(slots):
@@ -551,14 +627,13 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
                     for d in b:
                         batch_of[(d, si)] = b
     else:
-        used = {}
         for si, s in enumerate(slots):
             cands = [r for r in ok if s["slot"] in r["slots"]]
             if not cands:
                 warnings.append(f"Brak przepisów dla „{s['name']}” po uwzględnieniu wykluczeń – dodaj przepis.")
                 continue
             if s["slot"] == "obiad":
-                taken = set()
+                taken = {grid[d][si] for d in kept} - {None}
                 for b in batches:
                     cook_day = b[0] - 1 if len(b) > 1 else b[0]
                     limit = lim_we if cook_day in (-1, 5, 6) else lim_wd
@@ -569,7 +644,7 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
                         grid[d][si] = r["id"]
                         batch_of[(d, si)] = b
             else:
-                for d in range(7):
+                for d in days:
                     avoid = set(grid[d]) | ({grid[d - 1][si]} if d else set())
                     limit = lim_we if d >= 5 else lim_wd
                     r = _pick(cands, used, avoid, limit, rng, weekly=weekly,
@@ -579,17 +654,20 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
 
     targets = {p["id"]: target(p) for p in ppl}
     dates = week_dates(week)
-    days = []
+    day_list = []
     for d in range(7):
         meals = []
         for si, s in enumerate(slots):
-            rid = grid[d][si]
+            rid = grid[d][si] if d in active else None
             m = {"slot": si, "recipe": rid, "portions": {}}
             b = batch_of.get((d, si))
-            if b and len(b) > 1:
+            if b and len(b) > 1 and d in active:
                 m["batch"] = b
             meals.append(m)
-        days.append({"date": dates[d].isoformat(), "name": DAY_NAMES[d], "short": DAY_SHORT[d], "meals": meals})
+        day = {"date": dates[d].isoformat(), "name": DAY_NAMES[d], "short": DAY_SHORT[d], "meals": meals}
+        if d not in active:
+            day["off"] = True
+        day_list.append(day)
 
     assumptions = [f"{p['name']}: {targets[p['id']]['kcal']} kcal/dzień – {targets[p['id']]['source']}" for p in ppl]
     if excl["notes"]:
@@ -608,16 +686,19 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
         "week": week, "start": dates[0].isoformat(), "end": dates[-1].isoformat(),
         "generated": datetime.datetime.now().isoformat(timespec="seconds"),
         "persons": [{"id": p["id"], "name": p["name"]} for p in ppl],
-        "targets": targets, "slots": slots, "days": days,
+        "targets": targets, "slots": slots, "days": day_list,
         "assumptions": assumptions, "warnings": warnings,
         "shopping": {"items": []}, "prep_mode": prep_mode,
     }
-    for d in range(7):
+    for d in active:
         assign_day(plan, d, lib, prods)
+    if len(active) < 7:
+        off = [DAY_SHORT[d] for d in range(7) if d not in active]
+        plan["assumptions"].append("Poza planem: " + ", ".join(off) + ".")
     if weekly:
         plan["prep_limit"] = prep_limit if prep_limit in PREP_LIMITS else DEFAULT_PREP_LIMIT
         if plan["prep_limit"]:
-            fit_prep_limit(plan, lib, prods, ok, lim_wd, rng)
+            fit_prep_limit(plan, lib, prods, ok, lim_wd, rng, frozen=kept)
         not_ready = [f"{DAY_SHORT[d]} {slots[m['slot']]['name'].lower()}" for d, day in enumerate(plan["days"])
                      for m in day["meals"] if slot_ready(slots[m["slot"]]) and m["recipe"] in lib
                      and not ready_for(lib[m["recipe"]], d)]
@@ -627,6 +708,8 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None):
                                     "(albo uzupełnij je zadaniem AI w Ustawieniach).")
         else:
             plan["assumptions"].append("Drugie śniadania i przekąski są gotowe z meal prepu – tylko odgrzać albo zjeść.")
+    if kept:  # część dni zostaje z poprzedniego planu – razem z odhaczeniami zakupów i zadań
+        carry_over(plan, keep, keys=("mise_checked",))
     return rebuild(plan)
 
 
@@ -933,6 +1016,17 @@ def weekly_prep(plan, lib, prods):
     return {"sessions": sessions, "thaw": thaw, "fresh": fresh, "mise_day": mise_day}
 
 
+def carry_over(new, old, keys=("agent", "generated", "mise_checked")):
+    """Przenosi do nowego planu odhaczenia zakupów i zadań meal prepu oraz wybrane pola starego planu."""
+    new["shopping"] = old.get("shopping", {"items": []})
+    if old.get("prep"):
+        new["prep"] = old["prep"]
+    for k in keys:
+        if old.get(k):
+            new[k] = old[k]
+    return new
+
+
 def refresh(plan):
     """Przelicza plan po zmianie ustawień lub profili, zachowując wybrane dania (po nazwie posiłku),
     odhaczenia zakupów i zadań meal prepu. Posiłki, których wcześniej nie było, uzupełnia generator."""
@@ -943,18 +1037,14 @@ def refresh(plan):
         for m in day["meals"]:
             name = plan["slots"][m["slot"]]["name"].strip().lower()
             by_name[(d, name)] = m.get("recipe")
-    base = generate(plan["week"], seed=7, prep_mode=plan.get("prep_mode"))
+    active = [d for d, day in enumerate(plan["days"][:7]) if not is_off(day)] or None
+    base = generate(plan["week"], seed=7, prep_mode=plan.get("prep_mode"), days=active)
     menu = [[by_name.get((d, s["name"].strip().lower())) or base["days"][d]["meals"][si]["recipe"]
              for si, s in enumerate(slots)] for d in range(7)]
-    new = generate(plan["week"], menu=menu, prep_mode=plan.get("prep_mode"), prep_limit=0)  # dania zostają
+    new = generate(plan["week"], menu=menu, prep_mode=plan.get("prep_mode"), prep_limit=0, days=active)  # dania zostają
     if "prep_limit" in plan:
         new["prep_limit"] = plan["prep_limit"]
-    new["shopping"] = plan.get("shopping", {"items": []})
-    if plan.get("prep"):
-        new["prep"] = plan["prep"]
-    for k in ("agent", "generated", "mise_checked"):
-        if plan.get(k):
-            new[k] = plan[k]
+    carry_over(new, plan)
     new["refreshed"] = datetime.datetime.now().isoformat(timespec="seconds")
     return rebuild(new)
 
@@ -972,7 +1062,7 @@ MISE_FORMAT = 3  # podbij przy zmianie budowy listy krojenia (3 = podział na da
 
 def mise_sig(plan, lib):
     """Podpis danych, z których liczona jest lista krojenia (format listy + mise i kroki przepisów z planu)."""
-    rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"]})
+    rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"] if m.get("recipe")})
     data = [MISE_FORMAT] + [(rid, *(lib.get(rid, {}).get(k) for k in ("mise", "steps", "prep_plan", "seasonings")))
                             for rid in rids]
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
@@ -1163,6 +1253,8 @@ def rebuild(plan):
 def swap(plan, day, slot, recipe_id=None, seed=None):
     prods = {p["name"]: p for p in storage.products()}
     lib = {r["id"]: r for r in storage.recipes()}
+    if is_off(plan["days"][day]):
+        raise ValueError("Ten dzień jest poza planem – najpierw go zaplanuj")
     meal = plan["days"][day]["meals"][slot]
     s = plan["slots"][slot]
     if recipe_id is None:
@@ -1208,6 +1300,8 @@ def move(plan, day, slot, to_day, mode="swap"):
         raise ValueError("Nieprawidłowy dzień")
     if day == to_day:
         raise ValueError("Wybierz inny dzień")
+    if is_off(plan["days"][day]) or is_off(plan["days"][to_day]):
+        raise ValueError("Ten dzień jest poza planem – najpierw go zaplanuj")
     if not 0 <= slot < len(plan["slots"]):
         raise ValueError("Nieprawidłowy posiłek")
     if mode not in ("swap", "copy"):
@@ -1324,6 +1418,9 @@ def to_markdown(plan):
         o.append("\n## Harmonogram gotowania\n\n| Kiedy | Co | Na | Czas |\n|---|---|---|---|")
         o += [f"| {s['label']} | {s['name']} | {s['for']} | ~{s['time']} min |" for s in plan["schedule"]]
     for day in plan["days"]:
+        if is_off(day):
+            o.append(f"\n## {day['name']} {day['date'][8:10]}.{day['date'][5:7]} – poza planem\n")
+            continue
         o.append(f"\n## {day['name']} {day['date'][8:10]}.{day['date'][5:7]}\n")
         o.append("| Godz. | Posiłek | Danie | " + " | ".join(f"{p['name']} (porcja, kcal, B/W/T)" for p in P) + " |")
         o.append("|---|---|---|" + "---|" * len(P))

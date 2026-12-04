@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.22.0
+- Układanie planu na wybrane dni tygodnia: okno „Ułóż plan” pyta, na które dni (domyślnie N dni od dziś wg ustawienia „Domyślna długość planu”). Niezaznaczone dni zostają bez zmian razem z odhaczeniami zakupów, a dni bez planu są oznaczone „poza planem” z przyciskiem „Zaplanuj”.
+
 ## 1.21.1
 - iPad w poziomie: ekran Dziś w dwóch kolumnach (z lewej najbliższy posiłek, bilans i lista do zrobienia, z prawej plan dnia), szersza treść na dużych ekranach, Zakupy w trzech kolumnach, przyciski min. 44 px i większy tekst przy obsłudze palcem, podświetlenie po najechaniu tylko z myszą, menu zwinięte do ikon na mniejszych tabletach w poziomie i wysokość menu dopasowana do widocznego ekranu w Safari.
 
