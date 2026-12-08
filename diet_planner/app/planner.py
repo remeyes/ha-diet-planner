@@ -1058,10 +1058,16 @@ def weekly_prep(plan, lib, prods):
                 base = (len(c["products"]) == 1 and c["equipment"] == "garnek"
                         and any(w in c["products"][0] for w in BASE_WORDS))
                 key = f"{session}:" + (f"base:{c['products'][0]}" if base else f"{r['id']}:{c['name']}")
+                # Całe danie robione w sesji (jeden etap ze wszystkimi składnikami): w sesji pokazujemy
+                # pełny przepis – wszystkie kroki, notatki „przed gotowaniem” i wszystkie przyprawy.
+                whole = not base and len(pp["components"]) == 1 and not only_fresh
+                ins = instructions(r) if whole else {"steps": [], "prep_notes": []}
+                full = ins["steps"]
                 t = tasks.setdefault(key, {
                     "id": key, "session": session, "name": f"Ugotuj: {c['products'][0]}" if base else c["name"],
                     "recipes": [], "recipe_ids": [], "equipment": c["equipment"], "minutes": c["minutes"],
-                    "steps": c["steps"], "amounts": {}, "containers": [],
+                    "steps": full if len(full) > len(c["steps"]) else c["steps"], "amounts": {}, "containers": [],
+                    "before": ins["prep_notes"],
                     "checked": was_checked(key, session, None if base else r["id"]), "_seas": {}})
                 t["minutes"] = max(t["minutes"], c["minutes"])
                 if r["name"] not in t["recipes"]:
@@ -1069,7 +1075,7 @@ def weekly_prep(plan, lib, prods):
                     t["recipe_ids"].append(r["id"])
                 for k, g in amounts.items():
                     t["amounts"][k] = round(t["amounts"].get(k, 0) + g, 1)
-                _add_seas(t["_seas"], seas_comp.get(c["name"], []), factor)
+                _add_seas(t["_seas"], seas_comp.get(c["name"], []) + (seas_fresh if whole else []), factor)
                 t["containers"].append({"day": d, "slot": m["slot"], "where": where,
                                         "label": f"{c['name']} · {DAY_SHORT[d]} · {slot_name.lower()}",
                                         "who": _who(plan, m, c["products"], shares),
@@ -1152,13 +1158,13 @@ def prep_toggle(plan, task_id, checked):
     return plan
 
 
-MISE_FORMAT = 4  # podbij przy zmianie budowy listy krojenia (3 = podział na dania, składniki przy krokach, 4 = id przepisów)
+MISE_FORMAT = 5  # podbij przy zmianie budowy listy krojenia (3 = podział na dania, składniki przy krokach, 4 = id przepisów, 5 = pełne kroki całego dania w sesji)
 
 
 def mise_sig(plan, lib):
     """Podpis danych, z których liczona jest lista krojenia (format listy + mise i kroki przepisów z planu)."""
     rids = sorted({m["recipe"] for d in plan["days"] for m in d["meals"] if m.get("recipe")})
-    data = [MISE_FORMAT] + [(rid, *(lib.get(rid, {}).get(k) for k in ("mise", "steps", "prep_plan", "seasonings")))
+    data = [MISE_FORMAT] + [(rid, *(lib.get(rid, {}).get(k) for k in ("mise", "steps", "prep_plan", "seasonings", "prep_notes")))
                             for rid in rids]
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 

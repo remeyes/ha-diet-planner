@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.24.1
+- Sesja meal prep pokazuje kroki od razu rozwinięte, z ilościami przy każdym kroku; stuknięcie przekreśla krok. Gdy w sesji robisz całe danie, widzisz pełny przepis (wszystkie kroki, „przed gotowaniem” i przyprawy).
+
 ## 1.24.0
 - Meal prep na cały tydzień: obiady (obok drugich śniadań i przekąsek) robione w całości w sesji w niedzielę lub w środę – w dniu posiłku tylko odgrzewanie. Generator, „Zamień danie”, limit sesji i agent diety wybierają do nich wyłącznie dania gotowe po sesji.
 - Liczba posiłków na każdy dzień: w oknie „Ułóż plan” siatka dni × posiłki (np. 4 w środę, 5 w weekend). Kalorie dnia rozkładają się na pozostałe posiłki; pominięty posiłek widać w tygodniu i w dniu z przyciskiem „Dodaj z powrotem”.

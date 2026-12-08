@@ -905,3 +905,13 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
   padding: 6px 8px 6px 12px; font-size: 13px; margin-bottom: 10px; position: sticky; top: 8px; z-index: 5; }
 .backbar .btn { background: var(--card); color: var(--text); border-color: transparent; }
 .backbar .btn.ghost { background: none; color: var(--on-accent); }
+
+/* 1.24.1: kroki zadań sesji meal prep zawsze rozwinięte */
+.trow.tfull { align-items: flex-start; }
+.trow.tfull .checkzone { margin-top: 2px; }
+.trow .tbody { flex: 1; min-width: 0; }
+.trow .thead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+.trow ol.stepl { margin: 6px 0 4px; padding-left: 0; }
+.trow .tbefore { margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--line) 50%, transparent); font-size: 14px; }
+.trow .tbefore ul { margin: 4px 0 0; padding-left: 18px; }
+.trow.done .tbody { opacity: .6; }

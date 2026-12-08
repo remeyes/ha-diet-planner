@@ -669,13 +669,16 @@ function recipeLink(name, id) {  // L1: nazwa dania prowadzi do przepisu źród�
   return id && recipeMap()[id] ? `<button class="rl" data-act="recipe" data-id="${esc(id)}" title="Otwórz przepis">${esc(niceName(name))}${ARROW}</button>` : esc(niceName(name));
 }
 function recipeLinks(names, ids) { return (names || []).map((n, i) => recipeLink(n, (ids || [])[i])).join(" "); }
-function taskRow(x) {
-  return `<div class="trow ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
+function taskRow(x) {  // kroki zawsze rozwinięte, z ilościami; stuknięcie kroku go przekreśla
+  const stepAttrs = i => { const id = `${x.id}#${i}`;
+    return `class="${doneSteps.has(id) ? "done" : ""}" data-act="step" data-s="${esc(id)}" title="Kliknij, aby odhaczyć"`; };
+  return `<div class="trow tfull ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
     <button class="checkzone" data-act="preptoggle" data-id="${esc(x.id)}" aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${checkBox(x.checked)}</button>
-    <details><summary><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
-      <small class="ta">${esc(taskShort(x))}</small></summary>
-      <ol>${stepsWithChips(x.steps, x.step_items)}</ol>${seasList(x.seasonings)}
-      <p class="sub">${esc(x.amount_text)}</p></details>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}</div>`;
+    <div class="tbody"><div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
+      <small class="ta">${esc(taskShort(x))}</small></div>
+      ${x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
+      <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs)}</ol>${seasList(x.seasonings)}
+      <p class="sub">${esc(x.amount_text)}</p></div>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}</div>`;
 }
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function cutLine(c, x, multi) {
@@ -753,7 +756,7 @@ function prepView(p) {
     const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${doneLast(list, taskRow)}</div>` : "";
     return `<div class="card prephead"><h2>${ic("chef")} ${esc(ses.label)}</h2>
         <p>${sessionLine(ses)}</p><div class="bar"><i style="width:${ses.tasks.length ? done / ses.tasks.length * 100 : 0}%"></i></div>
-        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Stuknij zadanie, żeby zobaczyć kroki." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
+        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Stuknij krok, żeby go przekreślić." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
       ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${doneLast(mise, miseRow)}</div>` : ""}
       ${sec(n0 + 1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
       ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}
