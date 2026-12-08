@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.25.0
+- Sesja meal prep: każde danie to jedna karta z pełnym przepisem (przed gotowaniem, przyprawy, wszystkie kroki z ilościami, przechowywanie). Kroki na później są przygaszone z podpowiedzią („w dniu posiłku”, „w środę”), a etapy dania odhaczasz osobno w jednej karcie.
+
 ## 1.24.1
 - Sesja meal prep pokazuje kroki od razu rozwinięte, z ilościami przy każdym kroku; stuknięcie przekreśla krok. Gdy w sesji robisz całe danie, widzisz pełny przepis (wszystkie kroki, „przed gotowaniem” i przyprawy).
 

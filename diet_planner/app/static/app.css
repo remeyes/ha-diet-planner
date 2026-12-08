@@ -915,3 +915,17 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .trow .tbefore { margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--line) 50%, transparent); font-size: 14px; }
 .trow .tbefore ul { margin: 4px 0 0; padding-left: 18px; }
 .trow.done .tbody { opacity: .6; }
+
+/* 1.25: karta dania w sesji – pełny przepis (P1–P3) */
+.trow.dish .tn .rl { font-size: inherit; font-weight: 700; }
+.trow .stages { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+.trow .stage { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 8px; border-radius: 12px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--line) 50%, transparent); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.trow .stage small { color: var(--muted); }
+.trow .stage.done span { text-decoration: line-through; color: var(--muted); }
+.stepl li.later:not(.done) { opacity: .55; }
+.stepl li.later:not(.done)::before { background: var(--muted); }
+.steptag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px dashed currentColor; border-radius: 6px; font-size: 12px; white-space: nowrap; vertical-align: 1px; }
+.trow .tstore { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.trow .tstore p { margin: 4px 0 0; }
+.trow.dish.done .stages { opacity: 1; }

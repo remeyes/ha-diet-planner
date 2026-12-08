@@ -541,6 +541,47 @@ def step_refs(steps, products, seasonings=()):
     return {"steps": out, "other": [p for p in dict.fromkeys(products) if p not in first]}
 
 
+_SERVE = re.compile(r"^(?:podgrzej|odgrzej|podaj|podawaj|serwuj|udekoruj|przełóż na talerz)|przed podaniem")
+
+
+def step_stages(recipe, pp):
+    """Etap meal prepu każdego kroku pełnego przepisu (lista równoległa do steps_list): nazwa etapu albo None
+    (dzień posiłku). Krok idzie do dnia posiłku, gdy wymienia produkt dokładany na świeżo albo mówi o odgrzewaniu
+    i podawaniu albo gdy produktów na świeżo jest w nim co najmniej tyle, co produktów etapów; inaczej do etapu,
+    którego produkty wymienia (przy kilku – do późniejszego); krok bez składników –
+    jak poprzedni. To tylko podpowiedź przy kroku (przygaszenie) – żaden krok nie znika."""
+    comps = pp["components"]
+    steps = steps_list(recipe)
+    if not comps:
+        return [None] * len(steps)
+    owner, order = {}, {c["name"]: i for i, c in enumerate(comps)}
+    for c in comps:
+        for k in c["products"]:
+            owner.setdefault(k, c["name"])
+    refs = step_refs(steps, [x["product"] for x in recipe.get("ingredients") or []])["steps"]
+    prev, out = comps[0]["name"], []
+    for st, rs in zip(steps, refs):
+        names = [owner[x["name"]] for x in rs if x["name"] in owner]
+        fresh = sum(1 for x in rs if x["name"] not in owner)
+        if _SERVE.search(st.lower().strip()) or (fresh and fresh >= len(names)):
+            key = None
+        elif names:
+            key = max(names, key=order.get)
+        else:
+            key = prev
+        out.append(key)
+        prev = key
+    # Etap bez żadnego kroku (np. „Obierz marchew i ogórka” – ogórek jest na świeżo) przejmuje kroki z dnia
+    # posiłku, które wymieniają jego produkty – inaczej w sesji nie byłoby widać, co zrobić.
+    for c in comps:
+        if c["name"] not in out:
+            mine = set(c["products"])
+            for i, rs in enumerate(refs):
+                if out[i] is None and not _SERVE.search(steps[i].lower().strip()) and mine & {x["name"] for x in rs}:
+                    out[i] = c["name"]
+    return out
+
+
 # --- Kontrola dokładności przepisu (woda i słodziki w krokach, pieczywo, pełne kroki etapów) --------
 
 CHECK_V = 2   # wersja kontroli; przepis poprawiony przez agenta dostaje `check_v` i nie wraca do kolejki

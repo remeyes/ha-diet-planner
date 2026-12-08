@@ -623,9 +623,9 @@ function stepChip(c) {
   return `<span class="schip ${c.seasoning ? "seas" : ""}">${c.seasoning ? "🧂 " : ""}<b>${esc(c.name)}</b> ${esc(c.text)}${extra.length ? `<small> · ${esc(extra.join(" · "))}</small>` : ""}</span>`;
 }
 function stepChips(list) { return list?.length ? `<span class="schips">${list.map(stepChip).join("")}</span>` : ""; }
-function stepsWithChips(steps, si, liAttrs = () => "") {  // si = {steps: [[chip]], other: [chip]} z planu
+function stepsWithChips(steps, si, liAttrs = () => "", extra = () => "") {  // si = {steps: [[chip]], other: [chip]} z planu
   return `${si?.other?.length ? `<p class="sub prepalso">Przygotuj też: ${stepChips(si.other)}</p>` : ""}
-    ${steps.map((st, i) => `<li ${liAttrs(i)}>${esc(st)}${stepChips(si?.steps?.[i])}</li>`).join("")}`;
+    ${steps.map((st, i) => `<li ${liAttrs(i)}>${esc(st)}${extra(i)}${stepChips(si?.steps?.[i])}</li>`).join("")}`;
 }
 function seasList(list) {
   return list?.length ? `<p class="sub seaslist">🧂 Przyprawy: ${list.map(x => `<b>${esc(x.name)}</b> ${esc(x.text)}`).join(" · ")}</p>` : "";
@@ -680,6 +680,37 @@ function taskRow(x) {  // kroki zawsze rozwinięte, z ilościami; stuknięcie kr
       <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs)}</ol>${seasList(x.seasonings)}
       <p class="sub">${esc(x.amount_text)}</p></div>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}</div>`;
 }
+const taskPhase = x => x.phase || (["piekarnik", "garnek"].includes(x.equipment) ? "start" : "meanwhile");
+function sessionEntries(ses) {  // P3: etapy jednego dania razem, jako jedna karta z pełnym przepisem
+  const cards = ses.dishes || {}, seen = new Set(), out = [];
+  for (const t of ses.tasks) {
+    const d = t.dish && cards[t.dish];
+    if (!d) { out.push(t); continue; }
+    if (seen.has(t.dish)) continue;
+    seen.add(t.dish);
+    const stages = ses.tasks.filter(x => x.dish === t.dish);
+    out.push({ ...d, id: t.dish, isDish: true, stages, equipment: t.equipment, checked: stages.every(x => x.checked),
+      phase: stages.some(x => taskPhase(x) === "start") ? "start" : "meanwhile" });
+  }
+  return out;
+}
+function dishCard(x) {  // P1: ta sama treść co karta przepisu; P2: kroki z innego etapu przygaszone z podpowiedzią
+  const stepAttrs = i => { const id = `${x.id}#${i}`;
+    return `class="${[doneSteps.has(id) && "done", x.tags?.[i] && "later"].filter(Boolean).join(" ")}" data-act="step" data-s="${esc(id)}" title="Kliknij, aby odhaczyć"`; };
+  const tag = i => x.tags?.[i] ? ` <span class="steptag">${esc(x.tags[i])}</span>` : "";
+  const one = x.stages.length === 1, s0 = x.stages[0];
+  const toggle = t => `data-act="preptoggle" data-id="${esc(t.id)}" aria-pressed="${t.checked}" aria-label="${t.checked ? "Odznacz" : "Odhacz"}: ${esc(t.name)}"`;
+  return `<div class="trow tfull dish ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
+    ${one ? `<button class="checkzone" ${toggle(s0)}>${checkBox(s0.checked)}</button>` : ""}
+    <div class="tbody"><div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${recipeLink(x.recipe, x.recipe_id)}</span><span class="tm">~${x.minutes} min</span>
+      <small class="ta">${esc(x.amount_text)}</small></div>
+      ${one ? "" : `<div class="stages">${x.stages.map(t => `<button class="stage ${t.checked ? "done" : ""}" ${toggle(t)}>${checkBox(t.checked)}<span>${EQUIP_ICON[t.equipment] || ""} ${esc(t.name)} <small>~${t.minutes} min</small></span></button>`).join("")}</div>`}
+      ${x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
+      ${seasList(x.seasonings)}
+      <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs, tag)}</ol>
+      ${x.storage ? `<div class="tstore"><b>${ic("snow")} Przechowywanie i odgrzewanie</b><p>${esc(x.storage)}</p></div>` : ""}</div></div>`;
+}
+const entryRow = x => x.isDish ? dishCard(x) : taskRow(x);
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function cutLine(c, x, multi) {
   return `${c.cut ? `<b class="cut">${ic("scissors")} ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${multi ? ` · <b>${esc(c.text)}</b>` : ""}${cutSrc(c.source)}
@@ -745,18 +776,18 @@ function prepView(p) {
   const [d0, t0] = cookProgress(prepUnits(p));
   return `<div class="cookmode">${cookBar(`${ic("chef")} Meal prep`, d0, t0)}` + p.prep.sessions.map(ses => {
     const done = ses.tasks.filter(x => x.checked).length;
-    const phase = x => x.phase || (["piekarnik", "garnek"].includes(x.equipment) ? "start" : "meanwhile");
-    const start = ses.tasks.filter(x => phase(x) === "start"), mid = ses.tasks.filter(x => phase(x) !== "start");
+    const entries = sessionEntries(ses);
+    const start = entries.filter(x => taskPhase(x) === "start"), mid = entries.filter(x => taskPhase(x) !== "start");
     const mise = ses.mise || [], n0 = mise.length ? 1 : 0;
     const byDay = {};
     ses.tasks.forEach(x => x.containers.forEach(c => (byDay[c.day] ||= []).push(c)));
     const pack = Object.keys(byDay).map(Number).sort((a, b) => a - b).map(d => `<div class="pack"><b>${esc(p.days[d].short)} ${shortDate(p.days[d].date)}</b><ul>
       ${byDay[d].map(c => { const parts = c.label.split(" · ");
         return `<li>${ic(c.where === "freezer" ? "snow" : "box")} ${esc(parts[0])} <small class="sub">· ${esc(parts[2] || "")} · ${esc(c.who)}</small></li>`; }).join("")}</ul></div>`).join("");
-    const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${doneLast(list, taskRow)}</div>` : "";
+    const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${doneLast(list, entryRow)}</div>` : "";
     return `<div class="card prephead"><h2>${ic("chef")} ${esc(ses.label)}</h2>
         <p>${sessionLine(ses)}</p><div class="bar"><i style="width:${ses.tasks.length ? done / ses.tasks.length * 100 : 0}%"></i></div>
-        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Stuknij krok, żeby go przekreślić." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
+        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Każde danie ma tu pełny przepis – kroki na później są przygaszone. Stuknij krok, żeby go przekreślić." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
       ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${doneLast(mise, miseRow)}</div>` : ""}
       ${sec(n0 + 1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
       ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}
@@ -775,9 +806,10 @@ function prepRefs(p, r) {  // L2: zadania sesji i pozycje krojenia z tym przepis
       const when = ses.day < 0 ? `Niedziela ${shortDate(sun)}` : `Środa ${shortDate(p.days[2].date)}`;
       for (const x of ses.mise || []) for (const c of x.cuts) if (has(c))
         out.push({ label: `Krojenie · ${x.product}`, sub: `${when} · krok 1 · ${cut(x, c)}`, anchor: c.id, where: "prep" });
-      for (const t of ses.tasks) if (has(t)) {
-        const ph = (t.phase || (["piekarnik", "garnek"].includes(t.equipment) ? "start" : "meanwhile")) === "start" ? "Na start" : "W międzyczasie";
-        out.push({ label: t.name, sub: `${when} · ${ph} · ~${t.minutes} min`, anchor: t.id, where: "prep" });
+      for (const t of sessionEntries(ses)) if (t.isDish ? t.recipe_id === r.id : has(t)) {
+        const ph = taskPhase(t) === "start" ? "Na start" : "W międzyczasie";
+        const label = t.isDish ? `Pełny przepis${t.stages.length > 1 ? ` · ${t.stages.length} etapy` : ""}` : t.name;
+        out.push({ label, sub: `${when} · ${ph} · ~${t.minutes} min`, anchor: t.id, where: "prep" });
       }
     }
   }
