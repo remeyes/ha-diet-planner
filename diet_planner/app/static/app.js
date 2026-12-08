@@ -705,11 +705,22 @@ function dishCard(x) {  // P1: ta sama treść co karta przepisu; P2: kroki z in
     <div class="tbody"><div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${recipeLink(x.recipe, x.recipe_id)}</span><span class="tm">~${x.minutes} min</span>
       <small class="ta">${esc(x.amount_text)}</small></div>
       ${one ? "" : `<div class="stages">${x.stages.map(t => `<button class="stage ${t.checked ? "done" : ""}" ${toggle(t)}>${checkBox(t.checked)}<span>${EQUIP_ICON[t.equipment] || ""} ${esc(t.name)} <small>~${t.minutes} min</small></span></button>`).join("")}</div>`}
+      <details class="dishrec" data-dish="${esc(x.id)}" ${openDishes.has(x.id) ? "open" : ""}><summary>Przepis · ${x.steps.length} ${plural(x.steps.length, "krok", "kroki", "kroków")}${x.before?.length ? " · przed gotowaniem" : ""}</summary>
       ${x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
       ${seasList(x.seasonings)}
       <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs, tag)}</ol>
-      ${x.storage ? `<div class="tstore"><b>${ic("snow")} Przechowywanie i odgrzewanie</b><p>${esc(x.storage)}</p></div>` : ""}</div></div>`;
+      ${x.storage ? `<div class="tstore"><b>${ic("snow")} Przechowywanie i odgrzewanie</b><p>${esc(x.storage)}</p></div>` : ""}</details></div></div>`;
 }
+// Akordeon: przepis w karcie dania zwinięty; otwarty może być jeden naraz (stan przeżywa ponowne rysowanie)
+const openDishes = new Set();
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.classList.contains("dishrec")) return;
+  if (d.open) {
+    openDishes.clear(); openDishes.add(d.dataset.dish);
+    document.querySelectorAll("details.dishrec[open]").forEach(o => { if (o !== d) o.open = false; });
+  } else openDishes.delete(d.dataset.dish);
+}, true);
 const entryRow = x => x.isDish ? dishCard(x) : taskRow(x);
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function cutLine(c, x, multi) {
@@ -787,7 +798,7 @@ function prepView(p) {
     const sec = (n, title, hint, list) => list.length ? `<div class="card prepsec"><h3><span class="num">${n}</span> ${title}</h3><p class="sub">${hint}</p>${doneLast(list, entryRow)}</div>` : "";
     return `<div class="card prephead"><h2>${ic("chef")} ${esc(ses.label)}</h2>
         <p>${sessionLine(ses)}</p><div class="bar"><i style="width:${ses.tasks.length ? done / ses.tasks.length * 100 : 0}%"></i></div>
-        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Każde danie ma tu pełny przepis – kroki na później są przygaszone. Stuknij krok, żeby go przekreślić." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
+        <p class="sub">${ses.day < 0 ? (mise.length ? "Zacznij od pokrojenia wszystkiego naraz (krok 1). Potem nastaw piekarnik i garnki – robią się same, a Ty w tym czasie robisz resztę. " : "Zacznij od kroku 1 – to, co się piecze i gotuje, robi się samo, a Ty w tym czasie robisz krok 2. ") + "Przy każdym daniu stuknij „Przepis”, żeby rozwinąć pełne kroki – te na później są przygaszone, a stuknięty krok się przekreśla." : "Krótka sesja na czwartek–niedzielę: to, co nie dotrwałoby od niedzieli, a nie nadaje się do mrożenia."}</p></div>
       ${mise.length ? `<div class="card prepsec"><h3><span class="num">1</span> Krojenie i przygotowanie</h3><p class="sub">Wszystkie składniki z tej sesji naraz – w zadaniach niżej są już gotowe do użycia.${mise.some(x => x.meat) && mise.some(x => !x.meat) ? " Mięso i ryby na końcu, na osobnej desce." : ""}</p>${doneLast(mise, miseRow)}</div>` : ""}
       ${sec(n0 + 1, "Na start", "Piekarnik i garnki – nastaw i zostaw.", start)}
       ${sec(n0 + (start.length ? 2 : 1), "W międzyczasie", "Patelnia, sosy, składanie.", mid)}

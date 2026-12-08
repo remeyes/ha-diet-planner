@@ -929,3 +929,13 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .trow .tstore { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
 .trow .tstore p { margin: 4px 0 0; }
 .trow.dish.done .stages { opacity: 1; }
+
+/* 1.25.1: przepis w karcie dania zwinięty (akordeon) */
+details.dishrec { margin-top: 6px; }
+details.dishrec > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line); cursor: pointer; list-style: none; font-weight: 600; color: var(--accent-strong); }
+details.dishrec > summary::-webkit-details-marker { display: none; }
+details.dishrec > summary::before { content: "›"; display: inline-block; font-size: 20px; line-height: 1; transition: transform .15s; }
+details.dishrec[open] > summary::before { transform: rotate(90deg); }
+details.dishrec[open] > summary { margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { details.dishrec > summary::before { transition: none; } }
