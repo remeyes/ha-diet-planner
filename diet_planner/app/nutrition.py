@@ -584,7 +584,7 @@ def step_stages(recipe, pp):
 
 # --- Kontrola dokładności przepisu (woda i słodziki w krokach, pieczywo, pełne kroki etapów) --------
 
-CHECK_V = 2   # wersja kontroli; przepis poprawiony przez agenta dostaje `check_v` i nie wraca do kolejki
+CHECK_V = 3   # wersja kontroli (3 = obiady gotowe z meal prepu); przepis poprawiony przez agenta dostaje `check_v` i nie wraca do kolejki
 _BREAD_WORDS = ("chleb", "bułka", "bułki", "tortill", "pita", "wafle", "bagietk", "pieczywo", "grzank", "bajgiel")
 _BREAD_TEXT = re.compile(r"pieczyw|chleb|kanapk|grzank|kromk|bułk|tost|smarow|^pasta")
 _WATER = re.compile(r"(?<![\wąćęłńóśźż])(?:wod[aęyą]|wodzie)(?![\wąćęłńóśźż])")
@@ -645,17 +645,29 @@ def prep_gaps(recipe):
     return out
 
 
+LUNCH_READY = ("obiad nie jest gotowy z meal prepu – jeśli danie da się w całości ugotować w sesji (niedziela "
+               "albo środa) i w dniu posiłku tylko odgrzać, ułóż `prep_plan` tak, żeby `on_day.ready` = true (pełne "
+               "kroki etapów, w `on_day` tylko odgrzanie); jeśli musi powstać na świeżo (np. ryba, chrupiące "
+               "elementy, jajko sadzone), zostaw `ready` = false")
+
+
 def check_issues(recipe):
-    """Opis braków dla agenta (pusta lista = przepis kompletny albo już sprawdzony)."""
-    if recipe.get("check_v", 0) >= CHECK_V or needs_rewrite(recipe):
+    """Opis braków dla agenta (pusta lista = przepis kompletny albo już sprawdzony).
+    v2: kroki (woda, słodziki), pieczywo, pełne etapy; v3: obiad, który mógłby być gotowy z meal prepu."""
+    v = recipe.get("check_v", 0)
+    if v >= CHECK_V or needs_rewrite(recipe):
         return []
     out = []
-    miss = missing_in_steps(recipe)
-    if miss:
-        out.append("w krokach brakuje: " + ", ".join(miss))
-    if needs_bread(recipe):
-        out.append("danie podawane z pieczywem bez pieczywa w składnikach – dodaj je w `add_ingredients`")
-    return out + prep_gaps(recipe)
+    if v < 2:
+        miss = missing_in_steps(recipe)
+        if miss:
+            out.append("w krokach brakuje: " + ", ".join(miss))
+        if needs_bread(recipe):
+            out.append("danie podawane z pieczywem bez pieczywa w składnikach – dodaj je w `add_ingredients`")
+        out += prep_gaps(recipe)
+    if "obiad" in (recipe.get("slots") or []) and not is_ready(prep_plan_of(recipe)):
+        out.append(LUNCH_READY)
+    return out
 
 
 def needs_check(recipe):

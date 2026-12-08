@@ -483,18 +483,49 @@ def ready_for(r, d):
     return is_ready(pp) and all(place(d, c)[0] is not None for c in pp["components"])
 
 
-def _pick(cands, used, avoid, limit, rng, prefer_prep=False, weekly=False, ready_day=None):
+READY_POOL = 12  # tyle dań „gotowych z meal prepu” na posiłek, żeby przy samych gotowych dania się nie powtarzały
+RECENT_PENALTY = {1: 3, 2: 2, 3: 1}  # kara za danie sprzed 1 / 2 / 3 tygodni
+
+
+def recent_use(week, n=3):
+    """{id dania: ile planów temu jedzone ostatnio (1 = poprzedni plan)} – z n planów przed tygodniem `week`."""
+    out = {}
+    weeks = [w for w in storage.list_weeks() if w < week][-n:]
+    for ago, w in enumerate(reversed(weeks), 1):
+        for d in (storage.load_plan(w) or {}).get("days", []):
+            for m in d.get("meals", []):
+                if m.get("recipe"):
+                    out.setdefault(m["recipe"], ago)
+    return out
+
+
+def ready_pool_ok(cands):
+    """Czy dań gotowych z meal prepu jest dość, żeby wybierać tylko spośród nich (bez powtórek co tydzień)."""
+    return sum(1 for r in cands if any(ready_for(r, d) for d in range(7))) >= READY_POOL
+
+
+def _pick(cands, used, avoid, limit, rng, prefer_prep=False, weekly=False, ready_day=None, recent=None,
+          strict_ready=True):
+    """Najlepsze danie: gotowe z meal prepu (gdy wymagane), w limicie czasu, bez powtórek w tygodniu,
+    a potem najdawniej jedzone. Przy małej puli gotowych dań (`strict_ready` = False) gotowość jest
+    tylko preferencją – nie może wymusić tego samego dania co w zeszłym tygodniu."""
     if not cands:
         return None
+    recent = recent or {}
     ready_days = [] if ready_day is None else ready_day if isinstance(ready_day, list) else [ready_day]
 
     def score(r):
         t = fresh_minutes(r) if weekly else r["time"]
-        return ((not all(ready_for(r, d) for d in ready_days)),
-                (t > limit) if limit else False,
+        not_ready = not all(ready_for(r, d) for d in ready_days)
+        ago = recent.get(r["id"])
+        n = used.get(r["id"], 0)
+        head = ((t > limit) if limit else False,
                 (prep_minutes(r) > WEEKLY_PREP_LIMIT) if weekly else False,
-                (not r.get("meal_prep")) if prefer_prep else False,
-                r["id"] in avoid, used.get(r["id"], 0), rng.random())
+                (not r.get("meal_prep")) if prefer_prep else False, r["id"] in avoid)
+        if strict_ready:
+            return (not_ready, *head, n, RECENT_PENALTY.get(ago, 0), rng.random())
+        # mała pula gotowych: gotowe danie może wrócić raz w tygodniu, ale nie z zeszłego tygodnia
+        return (False, *head, n >= 2, ago == 1, not_ready, n, RECENT_PENALTY.get(ago, 0), rng.random())
     return min(cands, key=score)
 
 
@@ -694,6 +725,7 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None, days=N
         for rid in grid[d]:
             if rid:
                 used[rid] = used.get(rid, 0) + 1
+    recent = recent_use(week) if not menu else {}
 
     if menu:
         for d in days:
@@ -716,20 +748,23 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None, days=N
                     cook_day = b[0] - 1 if len(b) > 1 else b[0]
                     limit = lim_we if cook_day in (-1, 5, 6) else lim_wd
                     r = _pick(cands, used, taken, limit, rng, prefer_prep=len(b) > 1, weekly=weekly,
-                              ready_day=list(b) if weekly else None)
+                              ready_day=list(b) if weekly else None, recent=recent,
+                              strict_ready=not weekly or ready_pool_ok(cands))
                     taken.add(r["id"])
                     used[r["id"]] = used.get(r["id"], 0) + len(b)
                     for d in b:
                         grid[d][si] = r["id"]
                         batch_of[(d, si)] = b
             else:
+                strict = not (weekly and slot_ready(s, True)) or ready_pool_ok(cands)
                 for d in days:
                     if si in skip.get(d, ()):
                         continue
                     avoid = set(grid[d]) | ({grid[d - 1][si]} if d else set())
                     limit = lim_we if d >= 5 else lim_wd
                     r = _pick(cands, used, avoid, limit, rng, weekly=weekly,
-                              ready_day=d if weekly and slot_ready(s, True) else None)
+                              ready_day=d if weekly and slot_ready(s, True) else None, recent=recent,
+                              strict_ready=strict)
                     grid[d][si] = r["id"]
                     used[r["id"]] = used.get(r["id"], 0) + 1
 
@@ -786,8 +821,9 @@ def generate(week, seed=None, menu=None, prep_mode=None, prep_limit=None, days=N
                      and not ready_for(lib[m["recipe"]], d)]
         if not_ready:
             plan["warnings"].append("Nie wszystko da się przygotować wcześniej – do zrobienia na świeżo: "
-                                    + ", ".join(not_ready) + ". Brakuje przepisów gotowych z meal prepu "
-                                    "(albo uzupełnij je zadaniem AI w Ustawieniach).")
+                                    + ", ".join(not_ready) + ". Przepisów gotowych z meal prepu jest za mało, "
+                                    "żeby dania nie powtarzały się co tydzień – uzupełnisz je zadaniem AI "
+                                    "w Ustawieniach (Instrukcje, porcjowanie i meal prep).")
         else:
             plan["assumptions"].append("Obiady, drugie śniadania i przekąski są gotowe z meal prepu (sesja w niedzielę "
                                        "lub w środę) – w dniu posiłku tylko odgrzać albo zjeść.")
