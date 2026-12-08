@@ -76,6 +76,8 @@ def state():
         "current_week": planner.current_week(),
         "prep_mode_default": planner.prep_mode_default(planner.settings()),
         "plan_length": planner.plan_length(planner.settings()),
+        "meal_slots": [{"name": x["name"], "time": x["time"], "slot": x["slot"]}
+                       for x in planner.meal_slots(planner.settings())],
         "exclusions": planner.exclusions(ppl),
         "ai": ai_info(),
         "inbox_count": len(recipe_agent.inbox()),
@@ -229,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
             if m and body.get("mode") == "agent":
                 days, keep = _days(m.group(1), body)
                 plan = diet_agent.generate(m.group(1), body.get("wishes") or "", body.get("seed"), body.get("prep_mode"),
-                                           _limit(body), days=days, keep=keep)
+                                           _limit(body), days=days, keep=keep, skip=body.get("skip"))
                 with storage.LOCK:
                     return self._send(200, save_plan(plan))
             m = re.match(r"^/api/books/(estimate|import|cancel|delete|scan_estimate|scan|import_selected)$", p)
@@ -383,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == "generate":
             days, keep = _days(week, body)
             plan = planner.generate(week, seed=body.get("seed"), prep_mode=body.get("prep_mode"),
-                                    prep_limit=_limit(body), days=days, keep=keep)
+                                    prep_limit=_limit(body), days=days, keep=keep, skip=body.get("skip"))
             return self._send(200, save_plan(plan))
         if action == "delete":
             for ext in (".json", ".md"):

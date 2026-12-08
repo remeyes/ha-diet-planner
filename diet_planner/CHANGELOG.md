@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.24.0
+- Meal prep na cały tydzień: obiady (obok drugich śniadań i przekąsek) robione w całości w sesji w niedzielę lub w środę – w dniu posiłku tylko odgrzewanie. Generator, „Zamień danie”, limit sesji i agent diety wybierają do nich wyłącznie dania gotowe po sesji.
+- Liczba posiłków na każdy dzień: w oknie „Ułóż plan” siatka dni × posiłki (np. 4 w środę, 5 w weekend). Kalorie dnia rozkładają się na pozostałe posiłki; pominięty posiłek widać w tygodniu i w dniu z przyciskiem „Dodaj z powrotem”.
+- Dokładniejsze przepisy w sesji: kroki etapów meal prepu tak szczegółowe jak przepis, z momentem dodania każdego składnika (także wody w ml i słodzików). Pieczywo jest składnikiem przepisu przy pastach, kanapkach i daniach z chlebem, więc kalorie i porcje je uwzględniają. Zadanie AI w Ustawieniach znajduje i poprawia istniejące przepisy z brakami.
+- Linki: zadania sesji meal prep i pozycje krojenia prowadzą do przepisu; przepis i zakładka „Gotowanie” pokazują „W meal prepie tego tygodnia” z przejściem do zadania (przewinięcie, podświetlenie, „Wróć do przepisu”).
+
 ## 1.23.0
 - Usuwanie wybranych dni z istniejącego planu: w menu planu „Usuń dni z planu” i w widoku dnia „Usuń ten dzień z planu”. Lista zakupów przelicza się od razu (odhaczenia pozostałych pozycji zostają), obiad na zapas zostaje w drugim dniu partii, a usunięty dzień można potem zaplanować od nowa.
 

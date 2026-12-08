@@ -43,12 +43,22 @@ def rating_score(r):
     return int(rt.get("up", 0)) - int(rt.get("down", 0))
 
 
-def candidates(slots, ppl, prods, recipes):
+MIN_READY = 3  # tyle dań „gotowych z meal prepu” wystarczy, żeby dawać agentowi tylko je
+
+
+def candidates(slots, ppl, prods, recipes, weekly=False, days=None):
+    """Kandydaci dla rodzajów posiłków. Przy meal prepie tygodniowym posiłki „gotowe z meal prepu”
+    (obiad, drugie śniadanie, przekąski) dostają tylko dania gotowe po sesji – o ile jest ich dość."""
     excl = planner.exclusions(ppl)
+    days = list(range(7)) if days is None else days
     out = {}
     for s in {x["slot"] for x in slots}:
         out[s] = [r for r in recipes if s in r["slots"] and planner.recipe_ok(r, excl, prods)
                   and rating_score(r) > -2]
+        if weekly and any(planner.slot_ready(x, True) for x in slots if x["slot"] == s):
+            ready = [r for r in out[s] if any(planner.ready_for(r, d) for d in days)]
+            if len(ready) >= MIN_READY:
+                out[s] = ready
     return out, excl
 
 
@@ -98,7 +108,7 @@ def _kept_lines(keep, days, lib_names):
 
 
 def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches, weekly=False, prep_limit=0,
-                 days=None, kept=()):
+                 days=None, kept=(), skip=None):
     dates = planner.week_dates(week)
     days = list(range(7)) if days is None else days
     sf = st["fields"]
@@ -110,21 +120,26 @@ def build_prompt(week, wishes, ppl, st, slots, cands, hist, prods, prep, batches
     parts.append("Posiłki (slot = indeks): " + ", ".join(
         f"{i}={s['name']} ({planner.SLOT_LABEL[s['slot']]}, {round(s['share'] * 100)}% kcal{', ' + s['time'] if s['time'] else ''})"
         for i, s in enumerate(slots)) + ".")
+    if skip:
+        parts.append("Pominięte posiłki (w tych dniach NIE wybieraj dla nich dania): " + "; ".join(
+            f"{planner.DAY_NAMES[d]}: " + ", ".join(f"{i}={slots[i]['name']}" for i in sorted(si))
+            for d, si in sorted(skip.items())) + ".")
     parts.append(f"Gotowanie: dni robocze {sf.get(planner.S['weekday']) or '30 min'}, weekend {sf.get(planner.S['weekend']) or '60 min'}.")
     if prep:
         parts.append("Meal prep: obiady gotujemy na zapas w partiach dni " +
                      ", ".join("+".join(str(d) for d in b) for b in batches) +
                      ". W obiedzie wybierz TO SAMO danie dla wszystkich dni partii, najlepiej z oznaczeniem „na zapas”.")
     if weekly:
-        ready_slots = [f"{i}={s['name']}" for i, s in enumerate(slots) if planner.slot_ready(s)]
+        ready_slots = [f"{i}={s['name']}" for i, s in enumerate(slots) if planner.slot_ready(s, True)]
         parts.append("MEAL PREP NA CAŁY TYDZIEŃ: w niedzielę przygotowujemy z wyprzedzeniem wszystko, co się da "
                      "(bazy, sosy, pieczone mięso, pokrojone warzywa), a w dniu posiłku zostaje krótkie wykończenie. "
                      "Wybieraj dania z krótkim wykończeniem (zwłaszcza pn–pt), dania, których etapy dobrze się mrożą, "
                      "na czwartek–niedzielę, oraz wspólne bazy (np. ten sam ryż lub kasza w dwóch daniach). "
                      "Ryby najlepiej na początek tygodnia albo na świeżo. Niedzielna sesja ma być realna (ok. 2–3 h): "
                      "unikaj dań z bardzo długimi etapami (wyrastanie ciasta, pieczywo, dania powyżej 60 min przygotowań)."
-                     + (" Posiłki " + ", ".join(ready_slots) + " jemy poza domem albo bez czasu na gotowanie: wybieraj do "
-                        "nich WYŁĄCZNIE dania oznaczone „gotowe z meal prepu” (w dniu posiłku tylko odgrzać albo zjeść od razu)."
+                     + (" Posiłki " + ", ".join(ready_slots) + " (obiady, drugie śniadania, przekąski) przygotowujemy "
+                        "W CAŁOŚCI w sesji w niedzielę albo w środę: wybieraj do nich WYŁĄCZNIE dania oznaczone „gotowe z "
+                        "meal prepu” (w dniu posiłku tylko odgrzać albo zjeść od razu, bez gotowania i krojenia)."
                         if ready_slots else "")
                      + (f" Limit niedzielnej sesji: {planner.fmt_minutes(prep_limit)} – całe przygotowania z "
                         "wyprzedzeniem muszą się w nim zmieścić (garnki i piekarnik pracują w tle)." if prep_limit else ""))
@@ -153,8 +168,13 @@ def _schema(n_slots):
                             "properties": {"slot": {"type": "integer"}, "recipe": {"type": "string"}}}}}}}}}
 
 
-def merge_menu(answer, slots, cands, fallback, batches, prep, days=None):
-    """Łączy odpowiedź modelu z menu zapasowym (tylko dni `days`). Zwraca (menu, liczba poprawek, notatki dni)."""
+def merge_menu(answer, slots, cands, fallback, batches, prep, days=None, weekly=False, lib=None, skip=None):
+    """Łączy odpowiedź modelu z menu zapasowym (tylko dni `days`). Zwraca (menu, liczba poprawek, notatki dni).
+    Przy meal prepie tygodniowym danie w posiłku „gotowym z meal prepu” musi dać się w całości przygotować
+    w sesji na ten dzień (i na wszystkie dni partii obiadu) – inaczej zostaje wybór zapasowego generatora."""
+    lib = lib or {}
+    skip = skip or {}
+    batch_of = {d: b for b in batches for d in b}
     days = list(range(7)) if days is None else days
     allowed = {s: {r["id"] for r in lst} for s, lst in cands.items()}
     menu = [list(row) for row in fallback]
@@ -171,7 +191,14 @@ def merge_menu(answer, slots, cands, fallback, batches, prep, days=None):
                 chosen[(di, si)] = m.get("recipe")
     for di in days:
         for si, s in enumerate(slots):
+            if si in skip.get(di, ()):
+                menu[di][si] = None
+                continue
             rid = chosen.get((di, si))
+            if (weekly and rid in lib and planner.slot_ready(s, True)
+                    and not all(planner.ready_for(lib[rid], d)
+                                for d in (batch_of.get(di, [di]) if s["slot"] == "obiad" else [di]))):
+                rid = None
             if rid in allowed.get(s["slot"], set()):
                 menu[di][si] = rid
             else:
@@ -182,35 +209,40 @@ def merge_menu(answer, slots, cands, fallback, batches, prep, days=None):
                 continue
             for b in batches:
                 for d in b[1:]:
-                    menu[d][si] = menu[b[0]][si]
+                    if si not in skip.get(d, ()):
+                        menu[d][si] = menu[b[0]][si]
     return menu, fixed, notes
 
 
-def generate(week, wishes="", seed=None, prep_mode=None, prep_limit=None, days=None, keep=None):
+def generate(week, wishes="", seed=None, prep_mode=None, prep_limit=None, days=None, keep=None, skip=None):
     ppl, st = planner.people(), planner.settings()
     slots = planner.meal_slots(st)
     prods = nutrition.products_map()
     recipes = storage.recipes()
-    cands, excl = candidates(slots, ppl, prods, recipes)
     hist = _history(week)
     prep_mode = prep_mode if prep_mode in planner.PREP_MODES else planner.prep_mode_default(st)
     prep = prep_mode != "none"
     days = planner.clean_days(days)
-    batches = planner.make_batches(days, prep)
+    cands, excl = candidates(slots, ppl, prods, recipes, weekly=prep_mode == "weekly", days=days)
+    skip = planner.clean_skip(skip, len(slots), days)
+    lunch = next((i for i, s in enumerate(slots) if s["slot"] == "obiad"), None)
+    batches = (planner.lunch_batches(days, prep, skip, lunch) if lunch is not None
+               else planner.make_batches(days, prep))
 
     limit = prep_limit if prep_limit in planner.PREP_LIMITS else planner.DEFAULT_PREP_LIMIT
     base = planner.generate(week, seed=seed, prep_mode=prep_mode, prep_limit=limit,
-                            days=days, keep=keep)  # zapasowe menu z kodu
+                            days=days, keep=keep, skip=skip)  # zapasowe menu z kodu
     fallback = [[m["recipe"] for m in d["meals"]] for d in base["days"]]
 
     kept = _kept_lines(keep, days, {r["id"]: r["name"] for r in recipes})
     prompt = build_prompt(week, wishes or "", ppl, st, slots, cands, hist, prods, prep, batches,
-                          weekly=prep_mode == "weekly", prep_limit=limit, days=days, kept=kept)
+                          weekly=prep_mode == "weekly", prep_limit=limit, days=days, kept=kept, skip=skip)
     answer = ai.ask_json([{"type": "text", "text": prompt}], _schema(len(slots)), purpose="agent diety",
                          task="diet", effort="medium", max_tokens=16000, system=SYSTEM)
-    menu, fixed, notes = merge_menu(answer, slots, cands, fallback, batches, prep, days)
+    menu, fixed, notes = merge_menu(answer, slots, cands, fallback, batches, prep, days,
+                                    weekly=prep_mode == "weekly", lib={r["id"]: r for r in recipes}, skip=skip)
     plan = planner.generate(week, menu=menu, prep_mode=prep_mode, prep_limit=limit,
-                            days=days, keep=keep)  # kod pilnuje limitu
+                            days=days, keep=keep, skip=skip)  # kod pilnuje limitu
     plan["agent"] = {"model": ai.used_model(), "summary": (answer.get("summary") or "").strip(),
                      "notes": {str(k): v for k, v in notes.items() if v}, "wishes": wishes or "",
                      "replaced": fixed, "at": datetime.datetime.now().isoformat(timespec="seconds")}

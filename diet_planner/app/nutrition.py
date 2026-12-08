@@ -499,7 +499,10 @@ def _alt_stems(name):
     """Dalsze słowa nazwy, które same wskazują produkt („kasza jęczmienna pęczak” → „pęczak”) – bez przymiotników."""
     words = [w for w in re.split(r"[\s/(),.]+", re.sub(r"\(.*?\)", " ", name.lower())) if w][1:]
     words = [w for w in words if len(w) >= 4]
-    return [w[:max(4, len(w) - 2)] if len(w) > 4 else w for w in words if not _ADJ_END.search(w)]
+    out = [w[:max(4, len(w) - 2)] if len(w) > 4 else w for w in words if not _ADJ_END.search(w)]
+    if name.lower().startswith("woda"):  # „wodą”, „wody”, „wodzie” – krótkie słowo odmienia się w rdzeniu
+        out += ["wod"]
+    return out
 
 
 _SPICY = re.compile(r"dopraw|przypraw|posyp|szczypt|zamarynuj|natrzyj")
@@ -536,6 +539,86 @@ def step_refs(steps, products, seasonings=()):
             first.setdefault(name, i)
         out.append([{"name": n, "kind": k, "first": first[n]} for _, n, k in refs])
     return {"steps": out, "other": [p for p in dict.fromkeys(products) if p not in first]}
+
+
+# --- Kontrola dokładności przepisu (woda i słodziki w krokach, pieczywo, pełne kroki etapów) --------
+
+CHECK_V = 2   # wersja kontroli; przepis poprawiony przez agenta dostaje `check_v` i nie wraca do kolejki
+_BREAD_WORDS = ("chleb", "bułka", "bułki", "tortill", "pita", "wafle", "bagietk", "pieczywo", "grzank", "bajgiel")
+_BREAD_TEXT = re.compile(r"pieczyw|chleb|kanapk|grzank|kromk|bułk|tost|smarow|^pasta")
+_WATER = re.compile(r"(?<![\wąćęłńóśźż])(?:wod[aęyą]|wodzie)(?![\wąćęłńóśźż])")
+
+
+def is_bread(name, prod=None):
+    """Produkt to pieczywo (do kanapek, past, zup) – nie bułka tarta ani mąka."""
+    n = (name or "").lower()
+    if "tarta" in n or "mąka" in n:
+        return False
+    return any(w in n for w in _BREAD_WORDS) or (n.startswith("chleb") and (prod or {}).get("dept", "").startswith("Pieczywo"))
+
+
+def needs_bread(recipe):
+    """Danie podawane z pieczywem (pasta, kanapki, tosty…) bez pieczywa w składnikach – kcal i porcja bez chleba."""
+    if any(is_bread(i["product"]) for i in recipe.get("ingredients", [])):
+        return False
+    if "obiad" in (recipe.get("slots") or []) and len(recipe.get("slots") or []) == 1:
+        return False
+    text = " ".join([(recipe.get("name") or "").lower()] + [x.lower() for x in steps_list(recipe)])
+    return bool(_BREAD_TEXT.search(text)) and "makaron" not in text
+
+
+def _seas_mentioned(steps, names):
+    return {x["name"] for refs in step_refs(steps, [], names)["steps"] for x in refs}
+
+
+def missing_in_steps(recipe):
+    """Składniki i przyprawy, których żaden krok nie wymienia, oraz woda użyta w krokach bez ilości."""
+    steps = steps_list(recipe)
+    if not steps:
+        return []
+    products = [i["product"] for i in recipe.get("ingredients", [])]
+    seas = [x["name"] for x in seasonings_of(recipe)]
+    out = list(step_refs(steps, products, seas)["other"])
+    seen = _seas_mentioned(steps, seas)
+    out += [n for n in seas if n not in seen]
+    if any(_WATER.search(x.lower()) for x in steps) and not any("wod" in n.lower() for n in products + seas):
+        out.append("woda (bez ilości)")
+    return out
+
+
+def prep_gaps(recipe):
+    """Braki etapów meal prepu od agenta: składnik etapu bez wzmianki w jego krokach albo kroki etapów
+    wyraźnie krótsze niż przepis (w sesji gotujący ma tylko kroki etapów)."""
+    pp = clean_prep_plan(recipe.get("prep_plan"), recipe)
+    if not pp or not pp["components"]:
+        return []
+    out = []
+    for c in pp["components"]:
+        miss = step_refs(c["steps"], c["products"])["other"]
+        if miss:
+            out.append(f"etap „{c['name']}” nie mówi, kiedy dodać: {', '.join(miss)}")
+    words = lambda xs: sum(len(x.split()) for x in xs)  # noqa: E731
+    stage = words([x for c in pp["components"] for x in c["steps"]] + pp["on_day"]["steps"])
+    if stage < 0.6 * words(steps_list(recipe)):
+        out.append("kroki etapów meal prepu są skrócone względem przepisu")
+    return out
+
+
+def check_issues(recipe):
+    """Opis braków dla agenta (pusta lista = przepis kompletny albo już sprawdzony)."""
+    if recipe.get("check_v", 0) >= CHECK_V or needs_rewrite(recipe):
+        return []
+    out = []
+    miss = missing_in_steps(recipe)
+    if miss:
+        out.append("w krokach brakuje: " + ", ".join(miss))
+    if needs_bread(recipe):
+        out.append("danie podawane z pieczywem bez pieczywa w składnikach – dodaj je w `add_ingredients`")
+    return out + prep_gaps(recipe)
+
+
+def needs_check(recipe):
+    return bool(check_issues(recipe))
 
 
 def seasonings_of(recipe):

@@ -44,7 +44,11 @@ a w dniu posiłku zostaje tylko odgrzanie albo wyjęcie z lodówki.
   (kawa do tiramisu – w etapie „Tiramisu”). Każdy etap: `name` (krótko, np. „Ryż”, „Sos pomidorowy”, „Tiramisu”),
   `products` – DOKŁADNE nazwy składników przepisu z listy, `shares` – tylko gdy ten sam składnik jest w dwóch etapach
   (np. cebula do sosu i do surówki): wpisz go w oba etapy i podaj w każdym, jaka część ilości trafia do tego etapu
-  (np. 0.5); zwykle pusta lista. `steps` (krótko, bez gramatur, ale z nazwą każdego użytego składnika i przyprawy),
+  (np. 0.5); zwykle pusta lista. `steps` – PEŁNY przepis tego etapu, tak samo dokładny jak kroki całego przepisu
+  (gotujący ma w sesji tylko te kroki, bez głównego przepisu): każda czynność osobno, czas, temperatura, moc ognia,
+  oznaka gotowości i MOMENT dodania każdego składnika i przyprawy etapu – także wody (np. „wlej wodę”, „zalej wodą”)
+  i słodzika (erytrytol, ksylitol, miód). Bez gramatur, ale z nazwą każdego składnika i przyprawy; żadnego składnika
+  etapu nie pomijaj. Ostatni krok: jak przestudzić i spakować porcje,
   `minutes`, `equipment` (piekarnik, garnek, patelnia, blender, bez obróbki), `fridge_days` – ile dni etap (albo
   złożone danie) bezpiecznie wytrzyma w lodówce (ugotowane mięso, drób, ryż, kasze: 3–4; ryba i owoce morza: 1–2;
   zupy, sosy, gulasze: 3–4; pokrojone twarde warzywa: 3–4; desery z serkiem/jogurtem, tiramisu: 2–3; owsianka nocna:
@@ -55,10 +59,13 @@ a w dniu posiłku zostaje tylko odgrzanie albo wyjęcie z lodówki.
   sadzone/jajecznica, omlety, tosty, krojenie sałat i miękkich owoców (banan, awokado, jabłko bez zakwaszenia),
   chrupiące posypki (orzechy, granola – dosyp przy jedzeniu), składanie kanapek i wrapów z mokrymi dodatkami.
   Składniki użyte tylko na świeżo nie trafiają do żadnego etapu.
-- `on_day` – wykończenie w dniu posiłku: `minutes`, `steps` (np. „Odgrzej ryż i sos 2 min w mikrofali”, „Posyp
-  kakao”) i `ready` – true, gdy po sesji danie jest gotowe: w dniu posiłku tylko odgrzewasz, wyjmujesz z lodówki
-  albo dosypujesz posypkę (najwyżej 5 min, bez gotowania i krojenia). Takie dania nadają się na drugie śniadanie
-  i przekąski do pracy, więc gdy tylko się da, układaj etapy tak, żeby `ready` = true.
+- `on_day` – wykończenie w dniu posiłku: `minutes`, `steps` (dokładnie: jak odgrzać – mikrofala/patelnia, moc,
+  czas, czy z odrobiną wody; co dosypać; np. „Odgrzej ryż i sos 2–3 min w mikrofali na pełnej mocy, w połowie
+  zamieszaj”) i `ready` – true, gdy po sesji danie jest gotowe: w dniu posiłku tylko odgrzewasz, wyjmujesz z lodówki
+  albo dosypujesz posypkę (najwyżej 5 min, bez gotowania i krojenia). Przy meal prepie na cały tydzień drugie
+  śniadania, przekąski i OBIADY muszą być gotowe po sesji (w niedzielę albo w środę robimy całe danie, łącznie ze
+  złożeniem i podziałem na pojemniki), więc gdy tylko się da, układaj etapy tak, żeby `ready` = true – zwłaszcza
+  dla dań obiadowych.
 - Danie robione w całości na świeżo (np. jajecznica) – pusta lista `components`, kroki w `on_day`, `ready` = false.
   Danie bez gotowania gotowe od ręki (owoc, jogurt z owocem, baton) – pusta lista `components`, `ready` = true.
 
@@ -86,7 +93,8 @@ INSTRUCTION_RULES = """Instrukcje (piszesz je własnymi słowami, jasno, w trybi
   Tylko rzeczy, które trzeba zacząć z wyprzedzeniem albo które „idą w tle” (piekarnik, moczenie, marynowanie,
   rozmrażanie, woda na gotowanie). Mycie, krojenie i samo gotowanie NIE są uwagami – to zwykłe kroki.
   Jeśli danie idzie do piekarnika, rozgrzanie z temperaturą i trybem jest obowiązkowe.
-- `steps` – sposób przygotowania krok po kroku: 4–12 kroków, jedna czynność w kroku (1–2 zdania).
+- `steps` – sposób przygotowania krok po kroku: 4–12 kroków, jedna czynność w kroku (1–2 zdania). Każdy składnik
+  i każda przyprawa z list musi się pojawić w którymś kroku, w chwili, gdy się go dodaje (także woda i słodzik).
   Podawaj czas, temperaturę, moc ognia (mały/średni/duży), sposób krojenia i oznakę gotowości
   (np. „aż cebula się zeszkli”, „aż patyczek wyjdzie suchy”). NIE podawaj gramatur ani liczby sztuk – aplikacja
   przelicza ilości na liczbę porcji i sama pokazuje przy każdym kroku, ile czego użyć. Dlatego w kroku ZAWSZE
@@ -95,8 +103,9 @@ INSTRUCTION_RULES = """Instrukcje (piszesz je własnymi słowami, jasno, w trybi
   napisz, jak jest pokrojony („dodaj pokrojoną w kostkę cebulę”). Gdy dodajesz składnik w częściach, napisz jaką
   częścią („połowę passaty”). Każdą przyprawę nazwij dokładnie tak jak w `seasonings` – nigdy samo „dopraw”,
   „przyprawy”, „do smaku” ani „ulubione zioła”. Nie numeruj kroków w tekście.
-- `seasonings` – przyprawy i dodatki smakowe, których nie ma na liście składników (sól, pieprz, przyprawy mielone
-  i suszone zioła, świeże zioła na gałązki, liść laurowy, ząbki czosnku poniżej 3 g itp.), każda z konkretną
+- `seasonings` – przyprawy, płyny i dodatki, których nie ma na liście składników (sól, pieprz, przyprawy mielone
+  i suszone zioła, świeże zioła na gałązki, liść laurowy, ząbki czosnku poniżej 3 g, WODA – zawsze w ml, gdy przepis
+  jej używa, słodziki jak erytrytol czy ksylitol, gdy nie ma ich w składnikach, itp.), każda z konkretną
   ilością NA JEDNĄ PORCJĘ: `name` (konkretnie, np. „kmin rzymski mielony”, „papryka słodka wędzona”, „sól”),
   `amount` (liczba, może być ułamek, np. 0.25) i `unit`: łyżeczka, łyżka, szczypta, ząbek, gałązka, liść, garść,
   ml albo g. Zawsze realna ilość, nigdy „do smaku”. Pusta lista tylko, gdy danie naprawdę nie potrzebuje przypraw
@@ -105,6 +114,11 @@ INSTRUCTION_RULES = """Instrukcje (piszesz je własnymi słowami, jasno, w trybi
   ile dni, czy można mrozić) i jak odgrzać (patelnia/mikrofala/piekarnik, ewentualnie z odrobiną wody).
   Gdy danie nie jest na zapas – pusty tekst.
 """ + SERVING_RULES
+
+BREAD_RULES = """Pieczywo: gdy danie je się z pieczywem (pasta kanapkowa, twarożek, jajka, kanapki, tosty, sałatka
+z grzanką, zupa z pieczywem, kolacja „na chlebie”), pieczywo MUSI być składnikiem przepisu z gramaturą na jedną porcję
+(np. „chleb żytni razowy” 60–90 g, „bułka pełnoziarnista” 60–80 g) – inaczej aplikacja liczy kalorie samej pasty
+i porcja pasty wychodzi za duża. W krokach napisz, na czym podać (np. „posmaruj pastą kromki chleba żytniego”)."""
 
 
 SYSTEM = """Jesteś agentem przepisów w domowej aplikacji do planowania diety (kuchnia polska, dwie osoby).
@@ -118,8 +132,9 @@ Zasady:
 - Nazwa: bez numeracji; jeśli tekst jest po polsku – tak jak w tekście.
 - Składniki podaj w gramach NA JEDNĄ PORCJĘ: zsumuj ilość z przepisu i podziel przez liczbę porcji. Gdy liczba porcji nie jest podana, oszacuj ją rozsądnie i wpisz w `servings`.
 - Przeliczenia: łyżka oleju/oliwy 10 g, łyżka mąki 10 g, łyżka cukru 12 g, łyżeczka 5 g, szklanka płynu 250 g, szklanka mąki 150 g, jajko 55 g, ząbek czosnku 5 g, średnia cebula 100 g, średni ziemniak 150 g. Produkty suche i mięso podawaj w wadze surowej/suchej.
-- W składnikach pomijaj sól, pieprz, przyprawy suszone, wodę i składniki poniżej 3 g na porcję – przyprawy
-  (bez wody) wpisz za to do `seasonings` z ilością na jedną porcję (przelicz z przepisu: ilość ÷ liczba porcji).
+- W składnikach pomijaj sól, pieprz, przyprawy suszone, wodę i składniki poniżej 3 g na porcję – wpisz je za to
+  do `seasonings` z ilością na jedną porcję (przelicz z przepisu: ilość ÷ liczba porcji): wodę w ml, słodziki
+  (erytrytol, ksylitol) i drobne dodatki w g albo łyżeczkach. Żaden składnik z tekstu nie może zniknąć.
 - `product`: jeśli składnik odpowiada pozycji z listy bazy produktów, wpisz DOKŁADNIE tę nazwę i ustaw `is_new` = false. Jeśli nie ma go w bazie, wpisz krótką, ogólną nazwę małymi literami (np. „ser ricotta”, „dynia hokkaido”), ustaw `is_new` = true i podaj wartości odżywcze na 100 g produktu surowego (z błonnikiem) (polskie tabele wartości odżywczych), dział sklepu i tagi alergenów. Dla produktów z bazy wartości odżywcze wpisz 0.
 - `slots`: do jakich posiłków danie pasuje (sniadanie, przekaska, obiad, kolacja).
 - `meal_prep`: true, jeśli danie dobrze znosi przechowywanie 1–2 dni i odgrzanie.
@@ -127,7 +142,9 @@ Zasady:
 
 """ + PREP_RULES + """
 
-""" + INSTRUCTION_RULES
+""" + INSTRUCTION_RULES + """
+
+""" + BREAD_RULES
 
 
 PREP_PROPS = {"prep_plan": {"type": "object", "additionalProperties": False, "required": ["components", "on_day"],
@@ -204,10 +221,12 @@ def norm_name(s):
 REWRITE_SYSTEM = """Jesteś agentem przepisów w domowej aplikacji do planowania diety (kuchnia polska).
 Dostajesz gotowe przepisy (nazwa, składniki z gramaturą porcji, obecny opis). Rozpisz dla każdego
 instrukcje od nowa – z nazwanymi składnikami i przyprawami w każdym kroku i listą przypraw z ilościami. Nie zmieniaj dania: trzymaj się składników i opisu, uzupełnij tylko brakujące oczywiste czynności
-(np. rozgrzanie piekarnika, ugotowanie kaszy, umycie i pokrojenie warzyw). Zwróć wynik dla KAŻDEGO przepisu,
-z jego `id` bez zmian.
+(np. rozgrzanie piekarnika, ugotowanie kaszy, umycie i pokrojenie warzyw, dodanie wody). Gdy przy przepisie są
+„Uwagi kontroli”, popraw dokładnie te braki. Zwróć wynik dla KAŻDEGO przepisu, z jego `id` bez zmian.
+`add_ingredients` – TYLKO pieczywo, którego brakuje (zasada niżej): `product` dokładnie z listy „Pieczywo w bazie”,
+`grams` na jedną porcję; zwykle pusta lista. Innych składników nie dodawaj.
 
-""" + INSTRUCTION_RULES + "\n\n" + PREP_RULES
+""" + INSTRUCTION_RULES + "\n\n" + PREP_RULES + "\n\n" + BREAD_RULES
 
 REWRITE_BATCH = 8
 CLASSIFY_BATCH = 8
@@ -216,8 +235,11 @@ CLASSIFY_BATCH = 8
 def _rewrite_schema():
     item = {"type": "object", "additionalProperties": False,
             "required": ["id", "prep_notes", "steps", "seasonings", "storage", "serving_mode", "unit",
-                         "units_per_portion", "prep_plan", "mise"],
+                         "units_per_portion", "prep_plan", "mise", "add_ingredients"],
             "properties": {"id": {"type": "string"},
+                           "add_ingredients": {"type": "array", "items": {
+                               "type": "object", "additionalProperties": False, "required": ["product", "grams"],
+                               "properties": {"product": {"type": "string"}, "grams": {"type": "number"}}}},
                            "prep_notes": {"type": "array", "items": {"type": "string"}},
                            "steps": {"type": "array", "items": {"type": "string"}},
                            "storage": {"type": "string"}, **SERVING_PROPS, **PREP_PROPS, **MISE_PROPS,
@@ -226,22 +248,29 @@ def _rewrite_schema():
             "properties": {"recipes": {"type": "array", "items": item}}}
 
 
-def rewrite_prompt(recipes):
+def rewrite_prompt(recipes, prods=None):
+    prods = prods if prods is not None else nutrition.products_map()
     parts = []
     for r in recipes:
         ings = ", ".join(f"{i['product']} {round(i['grams'])} g" for i in r.get("ingredients", []))
         steps = " ".join(nutrition.steps_list(r)) or "(brak opisu)"
+        seas = ", ".join(f"{x['name']} {x['amount']} {x['unit']}" for x in nutrition.seasonings_of(r))
+        issues = nutrition.check_issues(r)
         parts.append(f"id: {r['id']}\nnazwa: {r['name']}\nczas: {r.get('time', '?')} min · "
-                     f"na zapas: {'tak' if r.get('meal_prep') else 'nie'}\nskładniki (1 porcja): {ings}\n"
-                     f"obecny opis: {steps}")
-    return "Przepisy do rozpisania:\n\n" + "\n\n---\n\n".join(parts)
+                     f"na zapas: {'tak' if r.get('meal_prep') else 'nie'} · posiłki: {', '.join(r.get('slots') or [])}\n"
+                     f"składniki (1 porcja): {ings}\n" + (f"przyprawy: {seas}\n" if seas else "")
+                     + f"obecny opis: {steps}" + (f"\nUwagi kontroli: {'; '.join(issues)}" if issues else ""))
+    bread = ", ".join(sorted(k for k, p in prods.items() if nutrition.is_bread(k, p)))
+    return ("Przepisy do rozpisania:\n\n" + "\n\n---\n\n".join(parts)
+            + (f"\n\nPieczywo w bazie: {bread}" if bread else ""))
 
 
 def rewrite_instructions(recipes, model=None):
     """Zwraca {id: {prep_notes, steps, storage}} dla podanych przepisów (bez zapisu).
     Zmienia wyłącznie instrukcje – składniki, nazwy i kalorie zostają nietknięte."""
     by_id = {r["id"]: r for r in recipes}
-    out = ai.ask_json([{"type": "text", "text": rewrite_prompt(recipes)}], _rewrite_schema(),
+    prods = nutrition.products_map()
+    out = ai.ask_json([{"type": "text", "text": rewrite_prompt(recipes, prods)}], _rewrite_schema(),
                       purpose="instrukcje przepisów", task="recipe_enrich", model=model, effort="low", max_tokens=64000,
                       system=REWRITE_SYSTEM)
     result = {}
@@ -260,6 +289,16 @@ def rewrite_instructions(recipes, model=None):
         if mise is not None:
             ins["mise"] = mise
         ins["seasonings"] = nutrition.clean_seasonings(item.get("seasonings")) or []
+        have = {i["product"] for i in r.get("ingredients", [])}
+        add = []
+        for x in item.get("add_ingredients") or []:
+            name, grams = x.get("product"), _num(x.get("grams"), 10, 250)
+            if name in prods and nutrition.is_bread(name, prods[name]) and name not in have and grams:
+                add.append({"product": name, "grams": round(grams)})
+                have.add(name)
+        if add:
+            ins["add_ingredients"] = add
+        ins["check_v"] = nutrition.CHECK_V
         if ins["steps"]:
             result[r["id"]] = ins
     return result
@@ -410,6 +449,14 @@ def build_draft(raw, source=None, prods=None):
         warnings.append("Brak sposobu przygotowania – dopisz kroki.")
     elif len(recipe["steps"]) < 3:
         warnings.append("Sposób przygotowania ma mniej niż 3 kroki – sprawdź, czy jest kompletny.")
+    if recipe["steps"]:
+        miss = nutrition.missing_in_steps(recipe)
+        if miss:
+            warnings.append("Kroki nie mówią, kiedy dodać: " + ", ".join(miss) + " – uzupełnij opis.")
+        if nutrition.needs_bread(recipe):
+            warnings.append("Danie podawane z pieczywem, a pieczywa nie ma w składnikach – dodaj je, "
+                            "inaczej porcja pasty wyjdzie za duża.")
+    recipe["check_v"] = nutrition.CHECK_V  # przepis z nowymi zasadami – bez ponownej kontroli przez zadanie AI
     facts = nutrition.recipe_facts(recipe, {**prods, **new_products})
     kcal = facts["per_portion"]["kcal"]
     if recipe["ingredients"] and not MIN_KCAL <= kcal <= MAX_KCAL:

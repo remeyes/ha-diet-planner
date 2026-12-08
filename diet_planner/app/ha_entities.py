@@ -117,7 +117,7 @@ def build_today(date=None):
     base["persons"] = _people(plan)
     base["totals"] = {p["name"]: dict(zip(("kcal", "protein", "carbs", "fat"), day.get("totals", {}).get(p["id"], [0] * 4)))
                       for p in plan["persons"]}
-    base["meals"] = [_meal(plan, di, m, lib, prods) for m in day["meals"]]
+    base["meals"] = [_meal(plan, di, m, lib, prods) for m in day["meals"] if not m.get("skip")]
     base["cooking_today"] = [{"label": c["label"], "name": c["name"], "for": c["for"], "minutes": c["time"],
                               "before_week": c["cook_day"] < 0}
                              for c in plan.get("schedule", []) if max(0, c["cook_day"]) == di]

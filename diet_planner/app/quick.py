@@ -120,6 +120,7 @@ def invent(plan, slot, owned, extra):
         "z dokładnie takimi nazwami. Najlepiej z produktów, które użytkownik ma; dodatkowe produkty "
         "ogranicz do minimum. Gramatury podaj dla jednej porcji ok. 500 kcal, w gramach "
         "(dla jajek: 55 g na sztukę).\n\n" + recipe_agent.INSTRUCTION_RULES + "\n\n"
+        + recipe_agent.BREAD_RULES + "\n\n"
         f"Użytkownik ma: {', '.join(owned + extra) or '(nic)'}\n"
         f"Dozwolone produkty: {', '.join(allowed)}"
     )

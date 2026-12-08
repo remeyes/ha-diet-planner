@@ -857,3 +857,51 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
   .todo-t small, .pleg, .macros, .meal-title small { font-size: 14px; }
   .meal-title h3 { font-size: 18px; }
 }
+
+/* 1.24 – posiłki w dniach (M1–M3) i linki przepis ⇄ meal prep (L1–L3). Kolor „nowe/link” = morska zieleń osoby 1. */
+:root { --new: var(--p0); --new-soft: color-mix(in srgb, var(--p0) 14%, var(--card)); }
+.mgrid { border: 1px solid var(--line); border-radius: 14px; background: var(--card2); overflow: hidden; }
+.mg-h, .mg-r { display: grid; grid-template-columns: 58px repeat(var(--n), minmax(0, 1fr)) 36px; align-items: center; }
+.mg-h { font-size: 11px; color: var(--muted); font-weight: 650; text-align: center; padding: 7px 4px 5px; border-bottom: 1px solid var(--line); line-height: 1.15; overflow-wrap: anywhere; }
+.mg-h span:first-child { text-align: left; padding-left: 6px; }
+.mg-r { border-top: 1px solid var(--line); padding: 3px 4px; }
+.mg-h + .mg-r { border-top: 0; }
+.mg-r b { font-size: 13px; padding-left: 6px; }
+.mg-r b small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+.mgrid .cell { justify-self: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: var(--card);
+  display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
+.mgrid .cell.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mgrid .cell svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.mgrid .cnt { font: 700 15px var(--display); text-align: center; font-variant-numeric: tabular-nums; }
+.mgrid .cnt.less { color: var(--new); }
+.mg-f { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border-top: 1px solid var(--line); }
+.mg-sum { padding: 0 8px 8px; }
+.chip.new { background: var(--new-soft); border-color: transparent; color: var(--new); font-weight: 650; }
+.dr-meals li.skip { color: var(--muted); }
+.dr-meals li.skip .n { font-style: italic; }
+.wm-c.skip { color: var(--muted); cursor: default; justify-content: center; align-items: center; display: flex; }
+.tl-row.skip .tl-dot { background: var(--card2); border-style: dashed; }
+.gone { grid-column: 3; margin: 6px 0; border: 1px dashed var(--line); border-radius: 14px; padding: 8px 12px; display: flex; gap: 8px;
+  align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); background: var(--card2); }
+.rl { border: 0; background: var(--new-soft); color: var(--new); font: inherit; font-size: 13px; font-weight: 650; border-radius: 8px;
+  padding: 2px 8px; cursor: pointer; display: inline-flex; gap: 3px; align-items: center; margin: 2px 2px 0 0; min-height: 28px; text-align: left; }
+.rl svg { width: 13px; height: 13px; stroke-width: 2.2; flex: none; }
+.tlinks { margin: 2px 0 0; }
+.trow > .tlinks, .trow > p.tlinks { flex-basis: 100%; }
+.trow:has(> .tlinks) { flex-wrap: wrap; }
+.trow > .tlinks { padding-left: 34px; }
+.trow[data-anchor] { scroll-margin-top: 90px; border-radius: 10px; transition: background .4s, box-shadow .4s; }
+.trow.hl { background: var(--new-soft); box-shadow: 0 0 0 2px var(--new); }
+@media (prefers-reduced-motion: reduce) { .trow[data-anchor] { transition: none; } }
+.inprep { border: 1px solid var(--new); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.inprep > b { display: flex; gap: 6px; align-items: center; }
+.inprep > b svg { width: 18px; height: 18px; }
+.inprep .ip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; width: 100%; text-align: left;
+  border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; padding: 8px 0; cursor: pointer; min-height: 44px; }
+.inprep .ip:first-of-type { border-top: 0; }
+.inprep .ip small { color: var(--muted); font-size: 12px; display: block; }
+.inprep .ip > span:last-child { color: var(--new); font-size: 20px; }
+.backbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--accent); color: var(--on-accent); border-radius: 12px;
+  padding: 6px 8px 6px 12px; font-size: 13px; margin-bottom: 10px; position: sticky; top: 8px; z-index: 5; }
+.backbar .btn { background: var(--card); color: var(--text); border-color: transparent; }
+.backbar .btn.ghost { background: none; color: var(--on-accent); }

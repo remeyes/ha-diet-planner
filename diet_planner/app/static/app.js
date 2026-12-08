@@ -209,6 +209,7 @@ function render() {
   updateBadge();
   if (S.view === "ustawienia" && S.stab === "osoby") validateProfile();
   if (S.view === "ustawienia" && S.stab === "posilki") validateMeals();
+  if (S.pendingAnchor) requestAnimationFrame(flashAnchor);
 }
 function updateBadge() {
   const items = S.plan?.shopping.items || [];
@@ -302,6 +303,35 @@ function renderDropDays() {
 function renderGenDays() {
   $$("#modal [data-act=daypick]").forEach(b => { const on = S.genDays.includes(+b.dataset.d); b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
   const e = $("#modal .daysErr"); if (e && S.genDays.length) e.hidden = true;
+  const g = $("#modal .mgrid"); if (g) g.outerHTML = mealGridHtml();
+}
+/* M1: posiłki w dniach – wiersz na dzień, kolumna na posiłek z Ustawień; wyłączony posiłek = pominięty w tym dniu */
+function genSlots() { return S.data.meal_slots?.length ? S.data.meal_slots : (S.plan?.slots || []); }
+function initGenSkip() {
+  const slots = genSlots(), p = S.plan && S.planWeek === S.week ? S.plan : null;
+  S.genSkip = {};
+  if (!p) return;
+  p.days.forEach((d, di) => {
+    if (d.off) return;
+    const names = d.meals.filter(m => m.skip).map(m => (p.slots[m.slot]?.name || "").trim().toLowerCase());
+    const si = slots.map((s, i) => names.includes(s.name.trim().toLowerCase()) ? i : -1).filter(i => i >= 0);
+    if (si.length && si.length < slots.length) S.genSkip[di] = si;
+  });
+}
+const SLOT_SHORT = { "śniadanie": "Śniad.", "ii śniadanie": "II śn.", "drugie śniadanie": "II śn.", "obiad": "Obiad", "podwieczorek": "Podw.", "kolacja": "Kol." };
+function slotShort(n) { const k = n.trim().toLowerCase(); return SLOT_SHORT[k] || (n.length > 7 ? n.slice(0, 6) + "." : n); }
+function mealGridHtml() {
+  const slots = genSlots(), n = slots.length, days = [...S.genDays].sort((a, b) => a - b), ws = weekStart(S.week);
+  if (!n || !days.length) return `<div class="mgrid" hidden></div>`;
+  const date = i => { const d = new Date(ws); d.setUTCDate(ws.getUTCDate() + i); return `${d.getUTCDate()}.${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
+  const on = (d, j) => !(S.genSkip[d] || []).includes(j);
+  const rows = days.map(d => { const c = slots.filter((_, j) => on(d, j)).length;
+    return `<div class="mg-r"><b>${SHORT_DAYS[d]}<small>${date(d)}</small></b>${slots.map((s, j) => `<button class="cell ${on(d, j) ? "on" : ""}" data-act="mealcell" data-d="${d}" data-j="${j}" aria-pressed="${on(d, j)}" aria-label="${SHORT_DAYS[d]} – ${esc(s.name)}">${on(d, j) ? CHECK : ""}</button>`).join("")}<span class="cnt ${c < n ? "less" : ""}">${c}</span></div>`; }).join("");
+  const tot = days.reduce((a, d) => a + slots.filter((_, j) => on(d, j)).length, 0);
+  const less = days.filter(d => (S.genSkip[d] || []).length).map(d => `${SHORT_DAYS[d]} ${n - S.genSkip[d].length}`);
+  return `<div class="mgrid" style="--n:${n}"><div class="mg-h"><span>Dzień</span>${slots.map(s => `<span title="${esc(s.name)}">${esc(slotShort(s.name))}</span>`).join("")}<span>Ile</span></div>${rows}
+    <div class="mg-f"><button class="btn small" data-act="mealset" data-set="copy">Jak ${SHORT_DAYS[days[0]].toLowerCase()} → wszystkie</button><button class="btn small" data-act="mealset" data-set="all">Wszystkie posiłki</button></div>
+    <p class="sub mg-sum">${tot} ${plural(tot, "posiłek", "posiłki", "posiłków")} w planie${less.length ? ` · mniej: ${less.join(", ")}` : " · wszystkie dni pełne"}. Kalorie dnia bez zmian – rozkładają się na pozostałe posiłki.</p></div>`;
 }
 async function loadNextPrep() {
   // W niedzielę „Dziś” pokazuje sesję meal prepu z planu na następny tydzień.
@@ -339,7 +369,7 @@ function viewWeek() {
   h += staleBanner(p);
   const prep = p.prep_mode === "weekly" ? p.prep : null;
   if (S.wday === "prep" && prep?.sessions?.length) {
-    return h + `<div class="daynav"><button class="btn small ghost" data-act="backweek">← Tydzień</button></div>` + prepView(p);
+    return h + `<div class="daynav"><button class="btn small ghost" data-act="backweek">← Tydzień</button></div>` + backBar() + prepView(p);
   }
   if (typeof S.wday === "number" && S.wday >= 0 && S.wday < p.days.length) {
     const i = S.wday, d = p.days[i];
@@ -347,7 +377,7 @@ function viewWeek() {
     return h + `<div class="daynav"><button class="btn small ghost" data-act="backweek">← Tydzień</button><span class="spacer"></span>
       <button class="btn ghost icon" data-act="day" data-i="${i - 1}" ${i ? "" : "disabled"} aria-label="Poprzedni dzień">‹</button>
       <b>${esc(d.name)} ${shortDate(d.date)}</b>
-      <button class="btn ghost icon" data-act="day" data-i="${i + 1}" ${i < p.days.length - 1 ? "" : "disabled"} aria-label="Następny dzień">›</button></div>` + dayHtml(p, i)
+      <button class="btn ghost icon" data-act="day" data-i="${i + 1}" ${i < p.days.length - 1 ? "" : "disabled"} aria-label="Następny dzień">›</button></div>` + backBar() + dayHtml(p, i)
       + (!d.off && activeDays(p).length > 1 ? `<div class="row dropday"><span class="spacer"></span><button class="btn small danger" data-act="dropsheet" data-day="${i}">Usuń ten dzień z planu</button></div>` : "");
   }
   h += cookingCard(p);
@@ -365,15 +395,20 @@ function viewWeek() {
       <span class="sub">poza planem</span><button class="btn small ghost" data-act="plansheet" data-day="${i}">Zaplanuj</button></div></div>`;
     const fresh = prep?.fresh?.[String(i)] || {};
     return `<div class="card dayrow ${d.date === today ? "today" : ""}" data-act="day" data-i="${i}" role="button" tabindex="0">
-      <div class="dr-head"><b>${esc(d.name)}</b><span class="sub">${shortDate(d.date)}</span>${d.date === today ? '<span class="chip on">dziś</span>' : ""}<span class="spacer"></span>
+      <div class="dr-head"><b>${esc(d.name)}</b><span class="sub">${shortDate(d.date)}</span>${d.date === today ? '<span class="chip on">dziś</span>' : ""}${mealCountChip(d)}<span class="spacer"></span>
         <span class="dr-kcal">${kcalDots(d)}</span></div>
       <ul class="dr-meals">${d.meals.map(m => { const sl = p.slots[m.slot], sp = m.split, f = fresh[String(m.slot)];
+        if (m.skip) return `<li class="skip"><span class="t">${esc(sl.time || "")}</span><span class="n">Pominięto: ${esc(sl.name)}</span></li>`;
         const fi = f ? (f.from_freezer.length ? ic("snow") : f.from_fridge.length ? ic("box") : "") : "";
         const batch = !prep && m.batch?.length > 1;
         const chip = !sp ? "" : sp.mode === "shared" ? `${ic("pot")} ${p.persons.map(pe => sp.parts[pe.id]).join(":")}` : `${ic("pieces")} ${p.persons.map(pe => sp.counts[pe.id]).join("+")}`;
         return `<li class="${batch ? "batch" : ""}"><span class="t">${esc(sl.time || "")}</span><span class="n">${esc(niceName(m.name))}</span>${fi ? `<span title="Z meal prepu">${fi}</span>` : ""}${batch ? `<small class="spl">na zapas</small>` : chip ? `<small class="spl">${chip}</small>` : ""}</li>`; }).join("")}</ul></div>`;
   }).join("")}</div>`;
   return h;
+}
+function mealCountChip(d) {  // M2: „4 posiłki”, gdy dzień ma mniej posiłków niż w Ustawieniach
+  const n = d.meals.filter(m => !m.skip).length;
+  return n < d.meals.length ? `<span class="chip new">${n} ${plural(n, "posiłek", "posiłki", "posiłków")}</span>` : "";
 }
 function cookingCard(p) {  // gotowanie „na zapas” jest w tabeli tygodnia (T2); tu zostają tylko sesje meal prep
   if (p.prep_mode === "weekly" && p.prep?.sessions?.length) {
@@ -398,6 +433,7 @@ function weekMatrix(p, kcalDots) {  // T1: dni w wierszach, pory posiłków w ko
       return;
     }
     d.meals.forEach(m => {
+      if (m.skip) { h += `<div class="wm-c skip" style="grid-row:${row};grid-column:${m.slot + 2}" title="Pominięto: ${esc(p.slots[m.slot].name)}">—</div>`; return; }
       const b = !prep && m.batch?.length > 1 ? m.batch : null;
       const run = b && b.every((x, j) => !j || x === b[j - 1] + 1);
       if (run && b[0] !== di) return;  // dzień objęty scalonym polem z wcześniejszego wiersza
@@ -445,7 +481,7 @@ function heroHtml(p, day, di, next) {
         <button class="btn" data-act="swap" data-slot="${next}">${ic("swap")} Zamień danie</button></div></section>`;
   }
   // D6: po ostatnim posiłku – co jutro
-  const nd = p.days[di + 1], first = nd?.off ? null : nd?.meals[0];
+  const nd = p.days[di + 1], first = nd?.off ? null : nd?.meals.find(m => !m.skip);
   return `<section class="hero done" aria-label="Jutro"><p class="hero-when">Wszystkie posiłki na dziś za Wami</p>
     <h2>${first ? `Jutro o ${esc(p.slots[first.slot].time || "")}: ${esc(niceName(first.name))}` : nd ? "Jutro jest poza planem" : "Jutro zaczyna się nowy tydzień"}</h2>
     <div class="row">${nd ? `<button class="btn primary" data-act="gotoday" data-i="${di + 1}">Pokaż jutro</button>`
@@ -453,10 +489,10 @@ function heroHtml(p, day, di, next) {
       <a class="btn" href="#/zakupy">Lista zakupów</a></div></section>`;
 }
 function balanceHtml(p, day, stale) {  // D4: bilans kcal względem aktualnego celu + co się zmieniło
-  const tol = tolerance();
+  const tol = tolerance(), nOn = day.meals.filter(m => !m.skip).length;
   const rows = p.persons.map((pe, i) => {
     const t = day.totals[pe.id] || [0, 0, 0, 0], tg = curTarget(p, pe.id) || 1, pct = t[0] / tg * 100, off = Math.abs(pct - 100) > tol;
-    return `<div class="who p${i % 2}"><div class="who-h"><b>${esc(pe.name)}</b><span><strong>${fmt(t[0])}</strong> / ${fmt(tg)} kcal</span></div>
+    return `<div class="who p${i % 2}"><div class="who-h"><b>${esc(pe.name)}</b><span><strong>${fmt(t[0])}</strong> / ${fmt(tg)} kcal${nOn < day.meals.length ? ` · ${nOn} ${plural(nOn, "posiłek", "posiłki", "posiłków")}` : ""}</span></div>
       <div class="meter" role="img" aria-label="${fmt(t[0])} z ${fmt(tg)} kcal"><i style="width:${Math.min(100, pct)}%"></i></div>
       <div class="macros">B ${t[1]} g · W ${t[2]} g · T ${t[3]} g${off ? ` · <b class="offtxt">${pct > 100 ? "+" : "−"}${Math.round(Math.abs(pct - 100))}% od celu</b>` : ""}</div></div>`;
   }).join("");
@@ -471,7 +507,7 @@ function dayHtml(p, di, opt = {}) {
   const prep = p.prep_mode === "weekly" ? p.prep : null;
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   let next = -1;
-  if (isToday) next = day.meals.findIndex(m => { const t = minutesOf(p.slots[m.slot].time); return t === null || t + 45 >= nowMin; });
+  if (isToday) next = day.meals.findIndex(m => { if (m.skip) return false; const t = minutesOf(p.slots[m.slot].time); return t === null || t + 45 >= nowMin; });
   let h = isToday ? `<div class="today-top">${heroHtml(p, day, di, next)}${balanceHtml(p, day, opt.stale)}</div>` : balanceHtml(p, day, opt.stale);
   // D2: wszystko, co trzeba zrobić w kuchni, w jednej liście
   const rows = [...(opt.extra || [])];
@@ -498,6 +534,12 @@ function dayHtml(p, di, opt = {}) {
   h += `<section class="plan-day" aria-label="Plan dnia"><h2 class="sec">Plan dnia</h2><ol class="tl">`;
   day.meals.forEach((m, si) => {
     const slot = p.slots[m.slot], r = R[m.recipe];
+    if (m.skip) {  // M3: pominięty posiłek – przerywana linia i „Dodaj z powrotem”
+      h += `<li class="tl-row skip"><span class="tl-time">${esc(slot.time || "—")}</span><span class="tl-dot" aria-hidden="true"></span>
+        <div class="gone"><span>Pominięto: ${esc(slot.name)} – kcal rozłożone na pozostałe posiłki</span><span class="spacer"></span>
+        <button class="btn small" data-act="swap" data-slot="${si}">+ Dodaj z powrotem</button></div></li>`;
+      return;
+    }
     const key = `${S.planWeek}:${S.day}-${si}`, open = S.open.has(key);
     const past = isToday && (next === -1 || si < next), isNext = isToday && si === next;
     const t = minutesOf(slot.time), diff = t === null ? null : t - nowMin;
@@ -542,7 +584,7 @@ function mealBody(p, day, m, si, key, r, prep) {
       <ol>${stepsWithChips(fr.steps, fr.step_items)}</ol>${seasList(fr.seasonings)}</div>` : "";
     const inMise = miseLists(p).some(l => l.some(x => x.cuts.some(c => c.recipes.includes(r.name))));
     const miseNote = cutBox(r, inMise ? `Krojenie robisz raz na początku ${prep ? "sesji meal prep lub dnia" : "dnia"} (lista „Najpierw przygotuj składniki”) – sprawdź przed wrzuceniem.` : "");
-    inner = `<div class="cookmode">${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0, Object.fromEntries(r.ingredients.map(i => [i.product, totOf(i.product)])))}</div><p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
+    inner = `<div class="cookmode">${inPrepHtml(r)}${miseNote}${freshBox}${instructionsHtml(r, `${S.planWeek}:${key}`, isCook ? days : 0, Object.fromEntries(r.ingredients.map(i => [i.product, totOf(i.product)])))}</div><p class="sub">Łącznie ok. ${r.time} min. Kliknij krok, żeby go odhaczyć.</p>`;
   } else {
     inner = `<div class="tscroll"><table class="ing"><thead><tr><th></th>${p.persons.map(pe => `<th>${esc(pe.name)}</th>`).join("")}</tr></thead><tbody>
       ${[["kcal", 0, ""], ["Białko", 1, " g"], ["Węglowodany", 2, " g"], ["Tłuszcze", 3, " g"]].map(([l, ix, u]) =>
@@ -622,33 +664,43 @@ function recipeStepItems(r, amounts) {  // chipy dla przepisu z ilościami `amou
   return { steps: refs.steps.map((st, i) => st.map(x => chip(x, i))), other: refs.other.map(x => chip(x)),
     seasonings: (r.seasonings || []).map(x => ({ name: x.name, text: seasText(x.amount * factor, x.unit) })) };
 }
+const ARROW = '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+function recipeLink(name, id) {  // L1: nazwa dania prowadzi do przepisu źródłowego
+  return id && recipeMap()[id] ? `<button class="rl" data-act="recipe" data-id="${esc(id)}" title="Otwórz przepis">${esc(niceName(name))}${ARROW}</button>` : esc(niceName(name));
+}
+function recipeLinks(names, ids) { return (names || []).map((n, i) => recipeLink(n, (ids || [])[i])).join(" "); }
 function taskRow(x) {
-  return `<div class="trow ${x.checked ? "done" : ""}">
+  return `<div class="trow ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
     <button class="checkzone" data-act="preptoggle" data-id="${esc(x.id)}" aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${checkBox(x.checked)}</button>
     <details><summary><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
       <small class="ta">${esc(taskShort(x))}</small></summary>
       <ol>${stepsWithChips(x.steps, x.step_items)}</ol>${seasList(x.seasonings)}
-      <p class="sub">${esc(x.amount_text)}${x.recipes.length ? ` · do: ${esc(x.recipes.map(niceName).join(", "))}` : ""}</p></details></div>`;
+      <p class="sub">${esc(x.amount_text)}</p></details>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}</div>`;
 }
 /* ---------- Przygotowanie składników (krojenie na początku) ---------- */
 function cutLine(c, x, multi) {
   return `${c.cut ? `<b class="cut">${ic("scissors")} ${esc(c.cut)}</b>` : `<b>${esc(c.action)}</b>`}${multi ? ` · <b>${esc(c.text)}</b>` : ""}${cutSrc(c.source)}
     ${c.cut ? `<br><small class="sub">${esc(c.action)}</small>` : ""} ${c.split?.length > 1
       ? `<div class="misesplit">${ic("bowl")} Odłóż do osobnych misek: ${c.split.map(x => `<span><b>${esc(niceName(x.recipe))}</b> ${esc(x.text)}</span>`).join("")}</div>`
-      : `<small class="sub">· ${esc(c.recipes.map(niceName).join(", "))}</small>`}`;
+      : ""}<div class="tlinks">${recipeLinks(c.recipes, c.recipe_ids)}</div>`;
 }
 function checkBox(on, part = false) {
   return `<span class="check ${on ? "on" : part ? "part" : ""}" aria-hidden="true">${part && !on ? "<i></i>" : CHECK}</span>`;
 }
+function miseRecipes(x) {  // dania z wszystkich cięć pozycji (bez powtórzeń): [nazwy, id]
+  const names = [], ids = [];
+  x.cuts.forEach(c => c.recipes.forEach((n, i) => { if (!names.includes(n)) { names.push(n); ids.push((c.recipe_ids || [])[i]); } }));
+  return [names, ids];
+}
 function miseRow(x) {  // cały wiersz to przycisk – wygodnie palcem na iPadzie
   const multi = x.cuts.length > 1, some = x.cuts.some(c => c.checked);
-  const head = `<div class="trow mise tap ${x.checked ? "done" : ""}" role="button" tabindex="0" data-act="misetoggle" data-id="${esc(x.id)}"
+  const head = `<div class="trow mise tap ${x.checked ? "done" : ""}" role="button" tabindex="0" data-act="misetoggle" data-id="${esc(x.id)}" data-anchor="${esc(x.id)}"
       aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}${multi ? " wszystko" : ""}: ${esc(x.product)}">
     ${checkBox(x.checked, multi && some)}
     <div class="mise-b"><div class="mise-h"><span class="tn">${ic(x.meat ? "meat" : "knife")} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
-      ${multi ? `<small class="sub">${x.cuts.length} ${plural(x.cuts.length, "sposób", "sposoby", "sposobów")} krojenia${some && !x.checked ? ` · ${x.cuts.filter(c => c.checked).length}/${x.cuts.length} ✓` : ""}</small>` : `<div class="mise-c">${cutLine(x.cuts[0], x, false)}</div>`}</div></div>`;
+      ${multi ? `<small class="sub">${x.cuts.length} ${plural(x.cuts.length, "sposób", "sposoby", "sposobów")} krojenia${some && !x.checked ? ` · ${x.cuts.filter(c => c.checked).length}/${x.cuts.length} ✓` : ""}</small><div class="tlinks">${recipeLinks(...miseRecipes(x))}</div>` : `<div class="mise-c">${cutLine(x.cuts[0], x, false)}</div>`}</div></div>`;
   if (!multi) return head;
-  return `<div class="misegrp ${x.checked ? "done" : ""}">${head}<div class="subs">${doneLast(x.cuts, c => `<div class="trow mise sub tap ${c.checked ? "done" : ""}" role="button" tabindex="0"
+  return `<div class="misegrp ${x.checked ? "done" : ""}">${head}<div class="subs">${doneLast(x.cuts, c => `<div class="trow mise sub tap ${c.checked ? "done" : ""}" role="button" tabindex="0" data-anchor="${esc(c.id)}"
       data-act="misetoggle" data-id="${esc(c.id)}" aria-pressed="${c.checked}" aria-label="${c.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)} – ${esc(c.cut || c.action)}">
       ${checkBox(c.checked)}<div class="mise-b"><div class="mise-c">${cutLine(c, x, true)}</div></div></div>`, false)}</div></div>`;
 }
@@ -709,6 +761,47 @@ function prepView(p) {
         <p class="sub">Przestudzone porcje do pojemników z karteczką dnia. ${ic("snow")} do zamrażarki, ${ic("box")} do lodówki.</p>${pack}</div>`;
   }).join("") + `</div>`;
 }
+function prepRefs(p, r) {  // L2: zadania sesji i pozycje krojenia z tym przepisem
+  if (!p || !r) return [];
+  const has = c => (c.recipe_ids || []).includes(r.id) || (!c.recipe_ids && c.recipes?.includes(r.name));
+  const cut = (x, c) => `${c.cut ? `✂ ${c.cut}` : c.action}${c.split?.length > 1 ? `, miska „${niceName(r.name)}”` : ""}`;
+  const out = [];
+  if (p.prep_mode === "weekly" && p.prep) {
+    const sun = addDays(p.days[0].date, -1);
+    for (const ses of p.prep.sessions || []) {
+      const when = ses.day < 0 ? `Niedziela ${shortDate(sun)}` : `Środa ${shortDate(p.days[2].date)}`;
+      for (const x of ses.mise || []) for (const c of x.cuts) if (has(c))
+        out.push({ label: `Krojenie · ${x.product}`, sub: `${when} · krok 1 · ${cut(x, c)}`, anchor: c.id, where: "prep" });
+      for (const t of ses.tasks) if (has(t)) {
+        const ph = (t.phase || (["piekarnik", "garnek"].includes(t.equipment) ? "start" : "meanwhile")) === "start" ? "Na start" : "W międzyczasie";
+        out.push({ label: t.name, sub: `${when} · ${ph} · ~${t.minutes} min`, anchor: t.id, where: "prep" });
+      }
+    }
+  }
+  const days = (p.prep_mode === "weekly" ? p.prep?.mise_day : p.mise_days) || {};
+  for (const [d, items] of Object.entries(days)) for (const x of items) for (const c of x.cuts) if (has(c))
+    out.push({ label: `Krojenie · ${x.product}`, sub: `${p.days[+d]?.name || ""} ${shortDate(p.days[+d]?.date || "")} · krojenie na dziś · ${cut(x, c)}`, anchor: c.id, where: d });
+  return out;
+}
+function inPrepHtml(r) {
+  const p = S.plan && S.planWeek === S.week ? S.plan : null, refs = prepRefs(p, r);
+  if (!refs.length) return "";
+  return `<div class="inprep"><b>${ic("chef")} W meal prepie tego tygodnia</b>${refs.map(x =>
+    `<button class="ip" data-act="goprep" data-anchor="${esc(x.anchor)}" data-where="${esc(x.where)}" data-rid="${esc(r.id)}"><span>${esc(x.label)}<small>${esc(x.sub)}</small></span><span aria-hidden="true">›</span></button>`).join("")}</div>`;
+}
+function backBar() {  // L3: powrót do przepisu, z którego przyszło przejście
+  const r = S.backRecipe && recipeMap()[S.backRecipe];
+  return r ? `<div class="backbar"><span>Z przepisu „${esc(niceName(r.name))}”</span><span class="spacer"></span><button class="btn small" data-act="backrecipe">← Wróć do przepisu</button>
+    <button class="btn small ghost icon" data-act="backclear" aria-label="Zamknij pasek">✕</button></div>` : "";
+}
+function flashAnchor() {  // L3: przewiń, rozwiń i podświetl element sesji / krojenia
+  const a = S.pendingAnchor; S.pendingAnchor = null; if (!a) return;
+  const el = document.querySelector(`[data-anchor="${CSS.escape(a)}"]`); if (!el) return;
+  el.querySelectorAll("details").forEach(d => { d.open = true; });
+  el.closest("details")?.setAttribute("open", "");
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  el.classList.add("hl"); setTimeout(() => el.classList.remove("hl"), 2200);
+}
 function prepPlanHtml(r) {
   const pp = r.prep_plan; if (!pp || !(pp.components?.length || pp.on_day?.steps?.length)) return "";
   return `<details class="info prepinfo"><summary>${ic("chef")} Meal prep: ${pp.components.length ? pp.components.length + " etap(y) na zapas" : "w całości na świeżo"} · wykończenie ~${pp.on_day.minutes} min</summary>
@@ -749,9 +842,9 @@ function swapSheet(si) {
     return { r, per, score, ex: recipeExcluded(r) };
   }).filter(Boolean).sort((a, b) => a.ex - b.ex || a.score - b.score);
   const cls = v => Math.abs(v) < 3 ? "" : v > 0 ? "up" : "down";
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Zamień: ${esc(slot.name)}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${m.skip ? "Dodaj z powrotem" : "Zamień"}: ${esc(slot.name)}</h2>
     <p class="sub">${esc(p.days[S.day].name)}${m.batch ? " – zmiana obejmie wszystkie dni tego meal prepu" : ""}. Porcje i lista zakupów przeliczą się same.</p>
-    <p class="sub">Teraz: <b>${esc(niceName(m.name))}</b> · ${persons.map(pe => { const c = cur[pe.id]; return `${esc(pe.name)} B ${Math.round(c[1])} / W ${Math.round(c[2])} / T ${Math.round(c[3])} g`; }).join(" · ")}.
+    <p class="sub">${m.skip ? "Teraz: <b>pominięty</b> – wybrane danie wróci do dnia, a porcje pozostałych posiłków się zmniejszą." : `Teraz: <b>${esc(niceName(m.name))}</b> · ${persons.map(pe => { const c = cur[pe.id]; return `${esc(pe.name)} B ${Math.round(c[1])} / W ${Math.round(c[2])} / T ${Math.round(c[3])} g`; }).join(" · ")}.`}
       Dania są ułożone od <b>najbardziej podobnego makro</b>; liczby to różnica w gramach przy tej samej kaloryczności porcji.</p>
     <div class="pick"><button data-act="doswap" data-slot="${si}" data-recipe=""><b>🎲 Losowo</b><br><small>Dowolne pasujące danie</small></button>
     ${rows.map((x, i) => `<button data-act="doswap" data-slot="${si}" data-recipe="${esc(x.r.id)}" ${x.ex ? "disabled style='opacity:.5'" : ""}>
@@ -1174,6 +1267,7 @@ function textSheet() {
 function planSheet(again, day) {
   const a = S.data.ai || {};
   S.genDays = day != null ? [day] : defaultGenDays();
+  initGenSkip();
   const ws = weekStart(S.week), cur = S.week === isoWeek(new Date()), td = weekdayIdx(), n = S.data.plan_length || 7;
   const label = i => { const d = new Date(ws); d.setUTCDate(ws.getUTCDate() + i); return `${SHORT_DAYS[i]} <small>${d.getUTCDate()}</small>`; };
   const hasPlan = !!S.plan && S.planWeek === S.week;
@@ -1185,6 +1279,7 @@ function planSheet(again, day) {
       <button class="btn small ghost" data-act="dayset" data-set="all">Cały tydzień</button></div>
     <p class="sub">Domyślna długość planu pochodzi z Ustawień („Domyślna długość planu”).${hasPlan ? " Niezaznaczone dni zostają bez zmian, razem z odhaczeniami na liście zakupów; zaznaczenie całego tygodnia zastępuje cały plan." : ""}</p>
     <p class="alert daysErr" hidden>Zaznacz co najmniej jeden dzień.</p>
+    <label class="l" style="margin-top:8px">Posiłki w dniach</label>${mealGridHtml()}
     <label class="l" style="margin-top:8px">Meal prep w tym tygodniu</label>
     <div class="filters prepmodes">${[["none", "Bez meal prepu"], ["every2", "Obiady co 2 dni"], ["weekly", "Cały tydzień w niedzielę"]].map(([k, v]) =>
       `<button class="${(S.prepMode ||= S.plan?.prep_mode || S.data.prep_mode_default || "every2") === k ? "active" : ""}" data-act="prepmode" data-m="${k}">${v}</button>`).join("")}</div>
@@ -1277,6 +1372,7 @@ function recipeSheet(id) {
     <p class="sub">Gramatury bazowe – w planie są automatycznie skalowane do kalorii każdej osoby.${r.nutrition?.estimated_products?.length ? ` Szacunkowe wartości: ${esc(r.nutrition.estimated_products.join(", "))}.` : ""}</p>
     ${servingLine(r)}
     ${macroTable(r)}
+    ${inPrepHtml(r)}
     ${cutBox(r)}
     ${instructionsHtml(r)}
     ${prepPlanHtml(r)}
@@ -1637,7 +1733,17 @@ document.addEventListener("click", e => {
   const acts = {
     week: () => guard(async () => { S.weekSel = S.week = shiftWeek(S.week, +t.dataset.n); S.wday = null; S.open.clear(); await loadPlan(S.week); render(); }),
     day: () => { S.wday = t.dataset.i === "prep" ? "prep" : +t.dataset.i; S.open.clear(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
-    backweek: () => { S.wday = null; render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+    backweek: () => { S.wday = null; S.backRecipe = null; render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+    goprep: () => {  // L3: z przepisu do zadania / krojenia w meal prepie
+      const where = t.dataset.where, p = S.plan;
+      S.backRecipe = t.dataset.rid; S.pendingAnchor = t.dataset.anchor; closeModal();
+      S.weekSel = S.week = S.planWeek; S.open.clear();
+      if (where === "prep") S.wday = "prep";
+      else { S.wday = +where; const list = (p.prep_mode === "weekly" ? p.prep?.mise_day : p.mise_days)?.[where] || []; if (list.length) S.miseOpen.add("mise:" + list[0].id); }
+      if (S.view !== "tydzien") location.hash = "#/tydzien"; else render();
+    },
+    backrecipe: () => { const id = S.backRecipe; S.backRecipe = null; render(); if (id && recipeMap()[id]) recipeSheet(id); },
+    backclear: () => { S.backRecipe = null; render(); },
     openprep: () => guard(async () => {
       S.weekSel = t.dataset.w || S.week; S.wday = "prep";
       if (S.view === "tydzien") { S.week = S.weekSel; await loadPlan(S.week); render(); window.scrollTo({ top: 0 }); }
@@ -1687,11 +1793,25 @@ document.addEventListener("click", e => {
     plansheet: () => planSheet(!!t.dataset.again, t.dataset.day != null ? +t.dataset.day : null),
     daypick: () => { const d = +t.dataset.d; S.genDays = S.genDays.includes(d) ? S.genDays.filter(x => x !== d) : [...S.genDays, d].sort(); renderGenDays(); },
     dayset: () => { S.genDays = t.dataset.set === "all" ? [0, 1, 2, 3, 4, 5, 6] : defaultGenDays(); renderGenDays(); },
+    mealcell: () => {
+      const d = +t.dataset.d, j = +t.dataset.j, n = genSlots().length, cur = S.genSkip[d] || [];
+      const next = cur.includes(j) ? cur.filter(x => x !== j) : [...cur, j];
+      if (next.length >= n) { toast("Każdy dzień musi mieć co najmniej jeden posiłek"); return; }
+      if (next.length) S.genSkip[d] = next.sort((a, b) => a - b); else delete S.genSkip[d];
+      renderGenDays();
+    },
+    mealset: () => {
+      if (t.dataset.set === "all") S.genSkip = {};
+      else { const days = [...S.genDays].sort((a, b) => a - b), src = S.genSkip[days[0]] || [];
+        days.forEach(d => { if (src.length) S.genSkip[d] = [...src]; else delete S.genSkip[d]; }); }
+      renderGenDays();
+    },
     dogenerate: () => guard(async () => {
       if (!S.genDays?.length) { const e = $("#modal .daysErr"); if (e) e.hidden = false; return; }
       const mode = t.dataset.mode, wishes = $("#g-wishes")?.value || "";
       t.disabled = true; t.textContent = mode === "agent" ? "Agent układa plan…" : "Układam…";
-      setPlan(await api(`api/plans/${S.week}/generate`, { seed: Date.now(), mode, wishes, prep_mode: S.prepMode, prep_limit: S.prepLimit ?? 120, days: S.genDays }));
+      setPlan(await api(`api/plans/${S.week}/generate`, { seed: Date.now(), mode, wishes, prep_mode: S.prepMode, prep_limit: S.prepLimit ?? 120, days: S.genDays,
+        skip: Object.fromEntries(Object.entries(S.genSkip || {}).filter(([d]) => S.genDays.includes(+d))) }));
       S.data.weeks = [...new Set([...S.data.weeks, S.week])].sort(); S.wday = null; closeModal(); render();
       toast(mode === "agent" ? "Agent diety ułożył plan" : "Plan gotowy");
     }).finally(() => { if (t.isConnected) { t.disabled = false; } }),

@@ -44,7 +44,7 @@ def pending(skipped=()):
     """Przepisy do rozpisania: (rodzaj, id, przepis z polem id)."""
     def todo(r):
         return (nutrition.needs_rewrite(r) or nutrition.needs_serving(r) or nutrition.needs_prep_plan(r)
-                or nutrition.needs_mise(r))
+                or nutrition.needs_mise(r) or nutrition.needs_check(r))
     out = [("recipe", r["id"], r) for r in storage.recipes() if todo(r)]
     out += [("draft", d["id"], {**d["recipe"], "id": d["id"]}) for d in recipe_agent.inbox() if todo(d["recipe"])]
     return [x for x in out if x[1] not in set(skipped)]
@@ -65,8 +65,8 @@ def status():
 def estimate(choice="import"):
     items = pending()
     model = _model(choice)
-    rw = [x for x in items if nutrition.needs_rewrite(x[2])]
-    cl = [x for x in items if not nutrition.needs_rewrite(x[2])]
+    rw = [x for x in items if _full(x[2])]
+    cl = [x for x in items if not _full(x[2])]
     batches = ([rw[i:i + recipe_agent.REWRITE_BATCH] for i in range(0, len(rw), recipe_agent.REWRITE_BATCH)] +
                [cl[i:i + recipe_agent.CLASSIFY_BATCH] for i in range(0, len(cl), recipe_agent.CLASSIFY_BATCH)])
     tin = sum(len(recipe_agent.rewrite_prompt([r for _, _, r in b])) / 3.2 + 1500 for b in batches)
@@ -108,12 +108,25 @@ def cancel():
     return status()
 
 
+def _full(r):
+    """Przepis do pełnego przepisania (kroki, przyprawy, etapy): stary opis albo braki z kontroli dokładności."""
+    return nutrition.needs_rewrite(r) or nutrition.needs_check(r)
+
+
 def _merge(rec, res):
     """Wynik agenta bez nadpisywania tego, co przepis już ma poprawnie (np. ręcznie ustawione porcjowanie,
     krojenie albo etapy meal prepu). Przepis przepisywany od nowa (stary opis) dostaje wszystko. Przepis z kompletnymi
     etapami sprzed znacznika „gotowe” dostaje tylko `on_day.ready` – etapy zostają, więc odhaczenia w planie też."""
+    res = dict(res)
+    add = res.pop("add_ingredients", None)
     if nutrition.needs_rewrite(rec):
         return res
+    if "steps" in res and nutrition.needs_check(rec):  # braki z kontroli: nowe kroki, przyprawy (woda), etapy i krojenie; pieczywo dopisane
+        out = {k: v for k, v in res.items() if k != "serving" or nutrition.needs_serving(rec)}
+        if add:
+            have = {i["product"] for i in rec.get("ingredients", [])}
+            out["ingredients"] = list(rec.get("ingredients", [])) + [x for x in add if x["product"] not in have]
+        return out
     out = {k: v for k, v in res.items() if k not in ("serving", "mise", "prep_plan")}
     if "serving" in res and nutrition.needs_serving(rec):
         out["serving"] = res["serving"]
@@ -139,7 +152,10 @@ def _apply(results):
         changed = False
         for r in recipes:
             if r["id"] in results:
-                r.update(_merge(r, results[r["id"]]))
+                upd = _merge(r, results[r["id"]])
+                r.update(upd)
+                if "ingredients" in upd:  # dopisane pieczywo – nowa kaloryczność porcji
+                    r["nutrition"] = nutrition.recipe_facts(r)
                 changed = True
         if changed:
             storage.save_recipes(recipes)
@@ -164,7 +180,7 @@ def _run(model):
                 _update(status="paused")
                 return
             todo = pending(skipped)
-            rw = [x for x in todo if nutrition.needs_rewrite(x[2])]
+            rw = [x for x in todo if _full(x[2])]
             batch = rw[:recipe_agent.REWRITE_BATCH] or todo[:recipe_agent.CLASSIFY_BATCH]
             if not batch:
                 _update(status="done", finished=datetime.datetime.now().isoformat(timespec="seconds"))
