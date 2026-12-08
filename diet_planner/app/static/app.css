@@ -930,12 +930,17 @@ details.misecard > .trow:first-of-type { margin-top: 8px; }
 .trow .tstore p { margin: 4px 0 0; }
 .trow.dish.done .stages { opacity: 1; }
 
-/* 1.25.1: przepis w karcie dania zwinięty (akordeon) */
-details.dishrec { margin-top: 6px; }
-details.dishrec > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px;
-  border: 1px solid var(--line); cursor: pointer; list-style: none; font-weight: 600; color: var(--accent-strong); }
-details.dishrec > summary::-webkit-details-marker { display: none; }
-details.dishrec > summary::before { content: "›"; display: inline-block; font-size: 20px; line-height: 1; transition: transform .15s; }
-details.dishrec[open] > summary::before { transform: rotate(90deg); }
-details.dishrec[open] > summary { margin-bottom: 4px; }
-@media (prefers-reduced-motion: reduce) { details.dishrec > summary::before { transition: none; } }
+/* 1.26.1: cała karta zadania / dania to akordeon – stuknięcie w nią rozwija przepis */
+.trow details.dishrec { flex: 1; min-width: 0; }
+.trow details.dishrec > summary { display: block; cursor: pointer; list-style: none; margin: -6px -8px; padding: 6px 8px;
+  border-radius: 12px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.trow details.dishrec > summary::-webkit-details-marker { display: none; }
+@media (hover: hover) { .trow details.dishrec > summary:hover { background: color-mix(in srgb, var(--line) 45%, transparent); } }
+.trow details.dishrec > summary:active { background: var(--line); }
+.trow details.dishrec > summary:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.drhint { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent-strong); }
+.drhint::before { content: "›"; display: inline-block; font-size: 20px; line-height: 1; transition: transform .15s; }
+details.dishrec[open] .drhint::before { transform: rotate(90deg); }
+.trow details.dishrec > summary .tlinks { margin: 4px 0 0; }
+.drbody { padding-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .drhint::before { transition: none; } }

@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.26.1
+- Sesja meal prep: cała karta zadania rozwija i zwija przepis (nie tylko mały przycisk), a zwijane są wszystkie zadania – także krótkie, jak „Ugotuj: jajka”.
+
 ## 1.26.0
 - Mniej powtórek: dania z zeszłego tygodnia nie wracają (rotacja w agencie i w generatorze), dania sprzed 2–3 tygodni rzadziej. Gdy gotowych obiadów z meal prepu jest mało, plan nie powtarza ich co tydzień, tylko dobiera danie z krótkim wykończeniem. Zadanie AI „Instrukcje, porcjowanie i meal prep” przerabia obiady na gotowe z sesji, gdy danie na to pozwala.
 

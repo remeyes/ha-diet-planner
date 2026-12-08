@@ -669,16 +669,24 @@ function recipeLink(name, id) {  // L1: nazwa dania prowadzi do przepisu źród�
   return id && recipeMap()[id] ? `<button class="rl" data-act="recipe" data-id="${esc(id)}" title="Otwórz przepis">${esc(niceName(name))}${ARROW}</button>` : esc(niceName(name));
 }
 function recipeLinks(names, ids) { return (names || []).map((n, i) => recipeLink(n, (ids || [])[i])).join(" "); }
-function taskRow(x) {  // kroki zawsze rozwinięte, z ilościami; stuknięcie kroku go przekreśla
+function recHint(x) {  // podpis akordeonu: ile kroków, czy są notatki „przed gotowaniem”
+  const n = x.steps?.length || 0;
+  return `<span class="drhint">${n ? `Przepis · ${n} ${plural(n, "krok", "kroki", "kroków")}` : "Szczegóły"}${x.before?.length ? " · przed gotowaniem" : ""}</span>`;
+}
+function recDetails(x, head, body) {  // cała karta (bez checkboxa) jest akordeonem – stuknięcie w nią rozwija przepis
+  return `<details class="dishrec" data-dish="${esc(x.id)}" ${openDishes.has(x.id) ? "open" : ""}><summary>${head}${recHint(x)}</summary><div class="drbody">${body}</div></details>`;
+}
+function beforeBox(x) {
+  return x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : "";
+}
+function taskRow(x) {  // zadanie wspólne (np. „Ugotuj: jajka”) – też zwinięte; stuknięcie kroku go przekreśla
   const stepAttrs = i => { const id = `${x.id}#${i}`;
     return `class="${doneSteps.has(id) ? "done" : ""}" data-act="step" data-s="${esc(id)}" title="Kliknij, aby odhaczyć"`; };
+  const head = `<div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
+      <small class="ta">${esc(taskShort(x))}</small></div>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}`;
   return `<div class="trow tfull ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
     <button class="checkzone" data-act="preptoggle" data-id="${esc(x.id)}" aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}: ${esc(x.name)}">${checkBox(x.checked)}</button>
-    <div class="tbody"><div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${esc(x.name)}</span><span class="tm">~${x.minutes} min</span>
-      <small class="ta">${esc(taskShort(x))}</small></div>
-      ${x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
-      <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs)}</ol>${seasList(x.seasonings)}
-      <p class="sub">${esc(x.amount_text)}</p></div>${x.recipes.length ? `<p class="sub tlinks">do: ${recipeLinks(x.recipes, x.recipe_ids)}</p>` : ""}</div>`;
+    <div class="tbody">${recDetails(x, head, `${beforeBox(x)}<ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs)}</ol>${seasList(x.seasonings)}`)}</div></div>`;
 }
 const taskPhase = x => x.phase || (["piekarnik", "garnek"].includes(x.equipment) ? "start" : "meanwhile");
 function sessionEntries(ses) {  // P3: etapy jednego dania razem, jako jedna karta z pełnym przepisem
@@ -700,16 +708,14 @@ function dishCard(x) {  // P1: ta sama treść co karta przepisu; P2: kroki z in
   const tag = i => x.tags?.[i] ? ` <span class="steptag">${esc(x.tags[i])}</span>` : "";
   const one = x.stages.length === 1, s0 = x.stages[0];
   const toggle = t => `data-act="preptoggle" data-id="${esc(t.id)}" aria-pressed="${t.checked}" aria-label="${t.checked ? "Odznacz" : "Odhacz"}: ${esc(t.name)}"`;
+  const head = `<div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${recipeLink(x.recipe, x.recipe_id)}</span><span class="tm">~${x.minutes} min</span>
+      <small class="ta">${esc(x.amount_text)}</small></div>
+      ${one ? "" : `<div class="stages">${x.stages.map(t => `<button class="stage ${t.checked ? "done" : ""}" ${toggle(t)}>${checkBox(t.checked)}<span>${EQUIP_ICON[t.equipment] || ""} ${esc(t.name)} <small>~${t.minutes} min</small></span></button>`).join("")}</div>`}`;
+  const body = `${beforeBox(x)}${seasList(x.seasonings)}<ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs, tag)}</ol>
+      ${x.storage ? `<div class="tstore"><b>${ic("snow")} Przechowywanie i odgrzewanie</b><p>${esc(x.storage)}</p></div>` : ""}`;
   return `<div class="trow tfull dish ${x.checked ? "done" : ""}" data-anchor="${esc(x.id)}">
     ${one ? `<button class="checkzone" ${toggle(s0)}>${checkBox(s0.checked)}</button>` : ""}
-    <div class="tbody"><div class="thead"><span class="tn">${EQUIP_ICON[x.equipment] || ""} ${recipeLink(x.recipe, x.recipe_id)}</span><span class="tm">~${x.minutes} min</span>
-      <small class="ta">${esc(x.amount_text)}</small></div>
-      ${one ? "" : `<div class="stages">${x.stages.map(t => `<button class="stage ${t.checked ? "done" : ""}" ${toggle(t)}>${checkBox(t.checked)}<span>${EQUIP_ICON[t.equipment] || ""} ${esc(t.name)} <small>~${t.minutes} min</small></span></button>`).join("")}</div>`}
-      <details class="dishrec" data-dish="${esc(x.id)}" ${openDishes.has(x.id) ? "open" : ""}><summary>Przepis · ${x.steps.length} ${plural(x.steps.length, "krok", "kroki", "kroków")}${x.before?.length ? " · przed gotowaniem" : ""}</summary>
-      ${x.before?.length ? `<div class="tbefore"><b>Przed gotowaniem</b><ul>${x.before.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
-      ${seasList(x.seasonings)}
-      <ol class="stepl">${stepsWithChips(x.steps, x.step_items, stepAttrs, tag)}</ol>
-      ${x.storage ? `<div class="tstore"><b>${ic("snow")} Przechowywanie i odgrzewanie</b><p>${esc(x.storage)}</p></div>` : ""}</details></div></div>`;
+    <div class="tbody">${recDetails(x, head, body)}</div></div>`;
 }
 // Akordeon: przepis w karcie dania zwinięty; otwarty może być jeden naraz (stan przeżywa ponowne rysowanie)
 const openDishes = new Set();
