@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.27.0
+- Wygląd jak ekran główny Home Assistanta: kolory i tokeny HAOS (`--d-…`), ciemny motyw domyślnie, jasny według motywu HA (w panelu) albo systemu (poza HA), pismo HA (Roboto) zamiast Bricolage i tylko rozmiary 11/13/15/20/36. Akcje i postęp na niebiesko, rzeczy wymagające reakcji na różowo, osoby w kolorach serii.
+- Zakupy w układzie list HAOS: zdanie „Do kupienia N pozycji”, blok postępu, grupy działów i wiersze min. 54 px z okrągłym polem odhaczenia (dostępne też z klawiatury).
+- Podpowiedzi przy dodawaniu: do 8 produktów z bazy Diety i rzeczy domowych z integracji HA „Zakupy”, bez polskich znaków i od początku słowa, strzałki/Enter/dotyk; wybór trafia od razu do właściwego działu, a pozycja już na liście jest oznaczona „już na liście”. Pozycja wpisana ręcznie dostaje dział z bazy produktów zamiast „Inne”.
+- API: nowe `GET /api/v1/products` (baza produktów: nazwa, dział, jednostka, tylko odczyt); `op: "add"` przyjmuje opcjonalne `dept`. Format `/api/v1/shopping` bez zmian.
+
 ## 1.26.1
 - Sesja meal prep: cała karta zadania rozwija i zwija przepis (nie tylko mały przycisk), a zwijane są wszystkie zadania – także krótkie, jak „Ugotuj: jajka”.
 

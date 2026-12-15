@@ -191,6 +191,14 @@ curl -s -X POST http://4568a350-diet-planner:8099/api/v1/shopping/check \
 
 Odpowiedź: `{"updated": [{"id", "week", "checked"}], "unchanged": [...], "not_found": [...]}`. Pozycja już w tym stanie trafia do `unchanged` (nie nadpisuje, kto i kiedy ją odhaczył). Gdy nie znaleziono żadnej pozycji – `404`. Zakup kupuje całą potrzebną ilość, tak jak odhaczenie w panelu. Zmiana od razu odświeża sensor i wysyła zdarzenie `diet_planner_shopping_updated`. Inne zmiany listy (dopisywanie, usuwanie) są możliwe tylko w panelu.
 
+**Baza produktów (od 1.27):** `GET http://4568a350-diet-planner:8099/api/v1/products` – nazwy produktów z bazy Diety z działem sklepu i jednostką, np. do podpowiedzi przy dodawaniu w innej liście zakupów (tylko odczyt, ten sam token):
+
+```json
+{"version": 1, "products": [{"name": "mleko 2%", "dept": "Nabiał i jaja", "unit": "ml"}]}
+```
+
+**Podpowiedzi w panelu:** pole „Dodaj” w zakładce Zakupy podpowiada (do 8 pozycji, bez polskich znaków, od początku słowa) produkty z bazy Diety i rzeczy domowe z integracji HA **Zakupy** (`/api/zakupy/v1/products`, pobierane przez Supervisor, odświeżane co 10 min – bez integracji podpowiada tylko baza Diety). Wybrana podpowiedź trafia od razu do właściwego działu; pozycja wpisana ręcznie dostaje dział z bazy produktów, gdy nazwa pasuje (np. „mleko” → Nabiał i jaja), inaczej „Inne”.
+
 **Token (opcjonalnie):** w **Konfiguracji** dodatku wpisz `shopping_api_token`. Wtedy żądania z innych dodatków (odczyt i zgłoszenia zakupu) muszą mieć nagłówek `Authorization: Bearer <token>` (inaczej `401`).
 
 **Zdarzenie po zmianie:** po każdej zmianie listy (odhaczenie, dopisanie, nowy plan) dodatek wysyła w HA zdarzenie `diet_planner_shopping_updated` z danymi `week`, `total`, `remaining`, `weeks`, `updated_at`, `url`. Wysyłane jest też raz po starcie dodatku. Agregator może na nie reagować zamiast odpytywać API, np. w automatyzacji:

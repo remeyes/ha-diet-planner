@@ -51,6 +51,23 @@ const S = {
   miseOpen: new Set(), rprodOpen: false, rprods: [], rmode: "all", psearch: "", pdept: "", tr: null, trAt: 0, trModel: "import",
 };
 
+/* ---------- Motyw jak w Home Assistant ---------- */
+// W panelu HA (iframe Ingress) – hass.themes.darkMode rodzica, poza HA – prefers-color-scheme. Jasny = atrybut dom-jasny
+// (tak jak tokeny TOK/TOK_J w HAOS dom-ui.js). Sprawdzane co 3 s, bo motyw HA zmienia się bez zdarzenia w iframe.
+const MQ_LIGHT = matchMedia("(prefers-color-scheme: light)");
+function motyw() {
+  let dark;
+  try { const ha = parent !== window && parent.document.querySelector("home-assistant"); dark = ha?.hass?.themes?.darkMode; } catch { /* inny origin */ }
+  if (typeof dark !== "boolean") dark = !MQ_LIGHT.matches;
+  const root = document.documentElement;
+  if (root.hasAttribute("dom-jasny") === !dark) return;
+  root.toggleAttribute("dom-jasny", !dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue("--primary-background-color").trim();
+}
+motyw(); setInterval(motyw, 3000); MQ_LIGHT.addEventListener?.("change", motyw);
+{ const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue("--primary-background-color").trim(); }
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -992,39 +1009,122 @@ function shrinkImage(file) {
 }
 
 /* ---------- Widok: Zakupy ---------- */
+// Układ list HAOS (dom-lista-card): lead z pogrubioną liczbą, blok postępu, grupy .gt + .lista z wierszami .poz.
 function viewShop() {
   let h = weekHead("Zakupy");
   const p = S.plan;
   if (!p) return h + `<div class="card empty"><div class="big">🛒</div><p>Brak planu na ten tydzień, więc nie ma listy zakupów.</p>
     <a class="btn primary" href="#/tydzien">Przejdź do planu</a></div>`;
+  loadZakupy();
   const items = p.shopping.items, done = items.filter(i => i.checked), left = items.filter(i => !i.checked);
   const groups = {};
   left.forEach(i => (groups[i.dept] ??= []).push(i));
   const depts = [...DEPT_ORDER, ...Object.keys(groups).filter(d => !DEPT_ORDER.includes(d))].filter(d => groups[d]);
-  h += `<div class="shopprog"><b>${done.length} z ${items.length}</b><div class="bar" role="img" aria-label="Kupione: ${done.length} z ${items.length}"><i style="width:${items.length ? done.length / items.length * 100 : 0}%"></i></div></div>`;
-  if (depts.length > 1) h += `<nav class="deptnav" aria-label="Działy sklepu">${depts.map((d, i) => `<button data-act="godept" data-id="dept-${i}">${esc(d)} <small>${groups[d].length}</small></button>`).join("")}</nav>`;
-  let body = "";
-  if (!left.length && items.length) body += `<div class="card empty"><div class="big">🎉</div><p>Wszystko kupione!</p></div>`;
-  body += `<div class="shopcols">${depts.map((d, i) => `<section class="dept" id="dept-${i}"><h3>${esc(d)} <small>${groups[d].length}</small></h3>
-    <div class="items">${groups[d].sort((a, b) => a.name.localeCompare(b.name, "pl")).map(itemHtml).join("")}</div></section>`).join("")}</div>`;
+  const pct = items.length ? done.length / items.length * 100 : 0;
+  let body = `<p class="lead">${!items.length ? "Lista jest pusta." : left.length ? `Do kupienia <b>${left.length}</b> ${plural(left.length, "pozycja", "pozycje", "pozycji")}${depts.length > 1 ? ` w ${depts.length} działach` : ""}.` : "<b>Wszystko kupione.</b>"}</p>
+    <div class="blok shopprog"><div class="l"><span>Kupione</span><b>${done.length} z ${items.length}</b></div>
+      <div class="bar" role="progressbar" aria-label="Kupione" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${done.length}"><i style="width:${pct}%"></i></div></div>`;
+  if (depts.length > 1) body += `<nav class="deptnav" aria-label="Działy sklepu">${depts.map((d, i) => `<button data-act="godept" data-id="dept-${i}">${esc(d)} <small>${groups[d].length}</small></button>`).join("")}</nav>`;
+  body += `<div class="shopcols">${depts.map((d, i) => `<section class="dept" id="dept-${i}"><h3 class="gt">${esc(d)} <small>${groups[d].length}</small></h3>
+    <div class="lista">${groups[d].sort((a, b) => a.name.localeCompare(b.name, "pl")).map(itemHtml).join("")}</div></section>`).join("")}</div>`;
   if (done.length) {
     const sorted = [...done].sort((a, b) => (b.checked_at || "").localeCompare(a.checked_at || ""));
-    body += `<details class="bought" ${S.boughtOpen ? "open" : ""}><summary>${CHEVRON} Kupione (${done.length})</summary>
-      <div class="items">${sorted.map(itemHtml).join("")}</div></details>
+    body += `<details class="bought" ${S.boughtOpen ? "open" : ""}><summary class="gt">${CHEVRON} Kupione <small>${done.length}</small></summary>
+      <div class="lista">${sorted.map(itemHtml).join("")}</div></details>
       <div class="row"><button class="btn small" data-act="clearShop">Odznacz wszystko i usuń kupione własne pozycje</button></div>`;
   }
-  body += `<form class="add" data-form="additem"><input name="text" placeholder="Dodaj własną pozycję, np. papier do pieczenia" autocomplete="off" aria-label="Dodaj własną pozycję">
+  body += `<form class="add" data-form="additem" autocomplete="off"><div class="combo">
+      <input name="text" placeholder="Dodaj, np. papier do pieczenia" autocomplete="off" aria-label="Dodaj pozycję"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg">
+      <ul class="sugg" id="sugg" role="listbox" aria-label="Podpowiedzi" hidden></ul></div>
     <button class="btn primary">Dodaj</button></form>`;
   return h + `<div class="shop">${body}</div>`;
 }
 function itemHtml(i) {
-  return `<div class="item ${i.checked ? "done" : ""}" data-act="toggle" data-id="${esc(i.id)}">
+  return `<div class="poz item ${i.checked ? "done" : ""}" role="button" tabindex="0" aria-pressed="${!!i.checked}" data-act="toggle" data-id="${esc(i.id)}">
     <span class="box">${CHECK}</span>
     <span class="nm">${esc(i.name)}${i.checked && i.checked_by ? `<span class="by">kupił(a): ${esc(i.checked_by)}</span>` : ""}</span>
     ${i.extra && !i.checked ? `<span class="amt extra" title="Plan się zmienił – kupiono już ${esc(i.bought_text || "")}">dokup +${esc(i.extra_text)}<small>${esc(i.bought_text || "")} już masz</small></span>`
       : `<span class="amt">${esc(i.amount_text || "")}</span>`}
-    ${i.custom ? `<button class="btn ghost icon" data-act="rmitem" data-id="${esc(i.id)}" aria-label="Usuń">✕</button>` : ""}</div>`;
+    ${i.custom ? `<button class="btn ghost icon" data-act="rmitem" data-id="${esc(i.id)}" aria-label="Usuń ${esc(i.name)}">✕</button>` : ""}</div>`;
 }
+
+/* ---------- Podpowiedzi przy dodawaniu (baza produktów Diety + rzeczy domowe z integracji Zakupy) ---------- */
+const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/\s+/g, " ").trim();
+const SUG = { list: [], active: -1 };
+async function loadZakupy() {  // raz na 10 min (serwer też trzyma cache); błąd = tylko produkty Diety
+  if (S.zakAt && Date.now() - S.zakAt < 600000) return;
+  S.zakAt = Date.now();
+  try { S.zakupy = (await api("api/zakupy-products")).products || []; } catch { S.zakupy ??= []; }
+}
+function suggestions(q) {
+  const f = fold(q);
+  if (!f) return [];
+  const onList = new Set((S.plan?.shopping.items || []).filter(i => !i.checked).map(i => fold(i.name)));
+  const seen = new Set(), out = [];
+  const all = [...(S.data.products || []).map(p => ({ name: p.name, dept: p.dept || "Inne", source: "dieta", uses: 0 })),
+    ...(S.zakupy || [])];
+  for (const p of all) {
+    const n = fold(p.name);
+    if (seen.has(n)) continue;
+    const at = n.startsWith(f) ? 0 : n.includes(" " + f) ? 1 : -1;
+    if (at < 0) continue;
+    seen.add(n);
+    out.push({ ...p, at, on: onList.has(n) });
+  }
+  out.sort((a, b) => a.at - b.at || (b.uses || 0) - (a.uses || 0) || a.name.localeCompare(b.name, "pl"));
+  return out.slice(0, 8);
+}
+function showSugg(inp) {
+  const ul = $("#sugg"); if (!ul) return;
+  SUG.list = suggestions(inp.value); SUG.active = -1;
+  ul.hidden = !SUG.list.length;
+  inp.setAttribute("aria-expanded", String(!!SUG.list.length));
+  inp.removeAttribute("aria-activedescendant");
+  ul.innerHTML = SUG.list.map((p, i) => `<li id="sug-${i}" role="option" aria-selected="false" data-i="${i}" class="${p.on ? "on" : ""}">
+    <span class="nm">${esc(p.name)}</span><small>${p.on ? "już na liście" : esc(p.dept)}</small>${p.source === "dom" ? `<span class="src">Dom</span>` : ""}</li>`).join("");
+}
+function moveSugg(inp, d) {
+  if (!SUG.list.length) return;
+  SUG.active += d;  // -1 = wpisany tekst (bez wyboru)
+  if (SUG.active >= SUG.list.length) SUG.active = -1;
+  if (SUG.active < -1) SUG.active = SUG.list.length - 1;
+  $$("#sugg li").forEach((li, i) => li.setAttribute("aria-selected", String(i === SUG.active)));
+  if (SUG.active >= 0) { inp.setAttribute("aria-activedescendant", `sug-${SUG.active}`); $(`#sug-${SUG.active}`)?.scrollIntoView({ block: "nearest" }); }
+  else inp.removeAttribute("aria-activedescendant");
+}
+function hideSugg() {
+  const ul = $("#sugg"); if (ul) ul.hidden = true;
+  $(".add input")?.setAttribute("aria-expanded", "false");
+  SUG.list = []; SUG.active = -1;
+}
+function addItem(text, dept) {
+  text = text.trim(); if (!text) return;
+  if ((S.plan?.shopping.items || []).some(i => !i.checked && fold(i.name) === fold(text))) {
+    toast(`„${text}” już na liście`); hideSugg(); return;
+  }
+  hideSugg();
+  guard(async () => {
+    setPlan(await api(`api/plans/${S.week}/shopping`, { op: "add", text, ...(dept ? { dept } : {}) }));
+    render(); $(".add input")?.focus();
+  });
+}
+document.addEventListener("input", e => { if (e.target.matches?.(".add input[role=combobox]")) showSugg(e.target); });
+document.addEventListener("keydown", e => {
+  if (!e.target.matches?.(".add input[role=combobox]")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!SUG.list.length) showSugg(e.target);
+    e.preventDefault(); moveSugg(e.target, e.key === "ArrowDown" ? 1 : -1);
+  } else if (e.key === "Escape" && SUG.list.length) { e.preventDefault(); hideSugg(); }
+  else if (e.key === "Enter" && SUG.active >= 0) { e.preventDefault(); const p = SUG.list[SUG.active]; addItem(p.name, p.dept); }
+});
+document.addEventListener("pointerdown", e => { if (e.target.closest?.("#sugg")) e.preventDefault(); });  // pole nie traci fokusu
+document.addEventListener("click", e => {
+  const li = e.target.closest?.("#sugg li");
+  if (li) { const p = SUG.list[+li.dataset.i]; if (p) addItem(p.name, p.dept); return; }
+  if (!e.target.closest?.(".add")) hideSugg();
+});
+document.addEventListener("focusout", e => { if (e.target.matches?.(".add input[role=combobox]")) setTimeout(() => { if (!$(".add")?.contains(document.activeElement)) hideSugg(); }, 150); });
 async function toggleItem(el) {
   const id = el.dataset.id, it = S.plan.shopping.items.find(i => i.id === id);
   if (!it) return;
@@ -2153,8 +2253,9 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.da
 document.addEventListener("submit", e => {
   if (e.target.dataset.form !== "additem") return;
   e.preventDefault();
-  const inp = e.target.elements.text, text = inp.value.trim(); if (!text) return;
-  guard(async () => { setPlan(await api(`api/plans/${S.week}/shopping`, { op: "add", text })); render(); $(".add input")?.focus(); });
+  const text = e.target.elements.text.value.trim(); if (!text) return;
+  const hit = suggestions(text).find(p => fold(p.name) === fold(text));  // wpisana pełna nazwa z bazy = jej dział
+  addItem(text, hit?.dept);
 });
 document.addEventListener("toggle", e => {
   if (e.target.classList?.contains("bought")) S.boughtOpen = e.target.open;

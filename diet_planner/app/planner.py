@@ -1518,6 +1518,39 @@ def move(plan, day, slot, to_day, mode="swap"):
 
 # --- Lista zakupów ---------------------------------------------------------------
 
+_PL = str.maketrans("ąćęłńóśźż", "acelnoszz")
+
+
+def fold(text):
+    """Małe litery bez polskich znaków – do porównywania nazw („Jabłka” = „jablka”)."""
+    return " ".join(str(text or "").lower().translate(_PL).split())
+
+
+def guess_dept(text, products=None):
+    """Dział dla pozycji dopisanej ręcznie: z bazy produktów (ta sama nazwa, nazwa produktu na początku tekstu
+    albo tekst jako początek nazwy produktu, np. „mleko” → „mleko 2%”); brak dopasowania = „Inne”."""
+    t = fold(text)
+    if not t:
+        return "Inne"
+    best = None   # (siła dopasowania, długość nazwy, dział)
+    for p in (storage.products() if products is None else products):
+        dept, n = p.get("dept"), fold(p.get("name"))
+        if not dept or dept == "Inne" or not n:
+            continue
+        if n == t:
+            score = 3
+        elif t.startswith(n + " ") or t.startswith(n + ","):
+            score = 2
+        elif n.startswith(t) and (len(t) >= 3):
+            score = 1
+        else:
+            continue
+        cand = (score, len(n) if score > 1 else -len(n), dept)
+        if best is None or cand[:2] > best[:2]:
+            best = cand
+    return best[2] if best else "Inne"
+
+
 def shopping_op(plan, op, data, user=None):
     items = plan["shopping"]["items"]
     if op == "toggle":
@@ -1535,8 +1568,9 @@ def shopping_op(plan, op, data, user=None):
     elif op == "add":
         text = (data.get("text") or "").strip()[:120]
         if text:
+            dept = str(data.get("dept") or "").strip()[:60] or guess_dept(text)
             items.append({"id": f"custom-{datetime.datetime.now().timestamp():.0f}-{len(items)}", "name": text,
-                          "amount_text": "", "dept": "Inne", "custom": True, "checked": False})
+                          "amount_text": "", "dept": dept, "custom": True, "checked": False})
     elif op == "remove":
         plan["shopping"]["items"] = [i for i in items if not (i["id"] == data["id"] and i.get("custom"))]
     elif op == "clear":

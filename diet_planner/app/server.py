@@ -14,6 +14,7 @@ import re
 import signal
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -83,6 +84,46 @@ def state():
         "inbox_count": len(recipe_agent.inbox()),
         "product_suggestions": translate_job.suggestions(),
     }
+
+
+PRODUCTS_V1 = "/api/v1/products"                      # publiczna baza produktów (tylko odczyt)
+ZAKUPY_URL = "http://supervisor/core/api/zakupy/v1/products"
+ZAKUPY_TTL = 600                                      # podpowiedzi z integracji Zakupy: cache 10 min
+_zakupy = {"at": 0.0, "items": []}
+_zakupy_lock = threading.Lock()
+
+
+def products_v1():
+    """Kontrakt v1: same nazwy, działy i jednostki z bazy produktów (bez wartości odżywczych)."""
+    return {"version": 1, "products": [{"name": p["name"], "dept": p.get("dept") or "Inne", "unit": p.get("unit") or "g"}
+                                        for p in storage.products()]}
+
+
+def zakupy_products(now=None):
+    """Rzeczy domowe z integracji Zakupy (przez Supervisor → Core). Bez tokenu albo przy błędzie: pusta lista
+    (albo ostatnia udana) – podpowiedzi to dodatek, nie mogą psuć aplikacji."""
+    token = ha_entities._token()
+    if not token:
+        return []
+    now = now or time.time()
+    with _zakupy_lock:
+        if now - _zakupy["at"] < ZAKUPY_TTL:
+            return _zakupy["items"]
+        _zakupy["at"] = now          # także po błędzie – kolejna próba za 10 min
+        try:
+            req = urllib.request.Request(ZAKUPY_URL, headers={"Authorization": f"Bearer {token}"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                data = json.loads(r.read() or b"{}")
+            items = []
+            for x in data.get("products") or []:
+                if isinstance(x, dict) and str(x.get("name") or "").strip():
+                    items.append({"name": str(x["name"]).strip()[:120], "dept": str(x.get("dept") or "Inne")[:60],
+                                  "source": x.get("source") if x.get("source") in ("dom", "dieta") else "dom",
+                                  "uses": x.get("uses") if isinstance(x.get("uses"), int) else 0})
+            _zakupy["items"] = items[:2000]
+        except Exception as e:  # noqa: BLE001
+            sys.stderr.write(f"[diet-planner] produkty z integracji Zakupy niedostępne: {e}\n")
+        return _zakupy["items"]
 
 
 def recipes_view(items=None):
@@ -177,6 +218,10 @@ class Handler(BaseHTTPRequestHandler):
                 if data is None:
                     return self._send(404, {"error": "Brak planu na ten tydzień"})
                 return self._send(200, data)
+            if p == PRODUCTS_V1:
+                return self._send(200, products_v1())
+            if p == "/api/zakupy-products":
+                return self._send(200, {"products": zakupy_products()})
             if p == "/api/ai":
                 return self._send(200, ai_info())
             if p == "/api/instructions":
