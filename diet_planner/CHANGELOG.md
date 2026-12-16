@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.28.2
+- Zakupy: jedna definicja z aplikacją Zakupy – „Z diety” to składniki z przepisów jadłospisu, „Domowe” to wszystko dopisane ręcznie (w Diecie albo w Zakupach). Plakietka „Dieta” tylko przy składnikach z przepisów.
+- Lista w Diecie pokazuje też pozycje dopisane w aplikacji Zakupy (bieżący tydzień): odhaczanie i usuwanie zapisuje się w Zakupach (`GET /api/zakupy-dom`, `POST /api/zakupy-dom/check|remove` przez API Home Assistanta). Obie aplikacje pokazują te same liczby.
+
 ## 1.28.1
 - Dodatek nazywa się „Dieta” (pasek tytułu HA na telefonie).
 - Zakupy jak aplikacja Zakupy: karta podsumowania (zdanie z pogrubioną liczbą, kafle Do kupienia / Z diety / Domowe / Kupione, blok z paskiem i procentem), chipy działów z „Wszystkie” (filtrują listę), wiersze min. 54 px z okrągłym polem 34 px i plakietką „Dom” / „Dieta”. Usuwanie własnej pozycji przeniesione do jej edycji (ołówek).

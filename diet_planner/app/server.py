@@ -126,6 +126,35 @@ def zakupy_products(now=None):
         return _zakupy["items"]
 
 
+def zakupy_dom():
+    """1.28.2: pozycje dopisane w aplikacji Zakupy (source „dom”) – ta sama lista co w Zakupach, bez cache.
+    Bez tokenu albo przy błędzie: {"ok": False, "items": []} – lista Diety działa dalej."""
+    if not ha_entities._token():
+        return {"ok": False, "items": []}
+    try:
+        data = ha_entities._request("GET", "/zakupy/v1/list")
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write(f"[diet-planner] lista z integracji Zakupy niedostępna: {e}\n")
+        return {"ok": False, "items": []}
+    items = [{"id": str(i.get("id")), "name": str(i.get("name") or "")[:120], "dept": str(i.get("category") or "Inne")[:60],
+              "amount_text": str(i.get("amount_text") or "")[:60], "checked": bool(i.get("checked")),
+              "checked_at": i.get("checked_at"), "checked_by": i.get("checked_by")}
+             for i in data.get("items") or [] if isinstance(i, dict) and i.get("source") == "dom" and i.get("id")]
+    return {"ok": True, "items": items}
+
+
+def zakupy_dom_op(op, body):
+    """Odhaczenie albo usunięcie pozycji domowej – zapis w integracji Zakupy (PATCH/DELETE /api/zakupy/v1/items/<id>)."""
+    iid = urllib.parse.quote(str(body.get("id") or ""), safe="")
+    if not iid or not ha_entities._token():
+        raise ValueError("Brak pozycji albo połączenia z Home Assistantem")
+    if op == "check":
+        ha_entities._request("PATCH", f"/zakupy/v1/items/{iid}", {"checked": bool(body.get("checked"))})
+    else:
+        ha_entities._request("DELETE", f"/zakupy/v1/items/{iid}")
+    return zakupy_dom()
+
+
 def recipes_view(items=None):
     """Przepisy do interfejsu: z policzonym `mise_view` (co i jak pokroić – z pola agenta, z kroków albo ogólnie).
     Tylko w odpowiedzi – zapis przepisu bierze wyłącznie wymienione pola."""
@@ -222,6 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, products_v1())
             if p == "/api/zakupy-products":
                 return self._send(200, {"products": zakupy_products()})
+            if p == "/api/zakupy-dom":
+                return self._send(200, zakupy_dom())
             if p == "/api/ai":
                 return self._send(200, ai_info())
             if p == "/api/instructions":
@@ -267,6 +298,12 @@ class Handler(BaseHTTPRequestHandler):
                 saved = books.save_upload(name, self.rfile, int(self.headers.get("Content-Length", 0)))
                 return self._send(200, {"file": saved, "books": books.books_with_catalog()})
             body = self._body()
+            m = re.match(r"^/api/zakupy-dom/(check|remove)$", p)
+            if m:
+                try:
+                    return self._send(200, zakupy_dom_op(m.group(1), body))
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": f"Zakupy: {e}"})
             # Zapytania do AI trwają długo – wykonujemy je poza blokadą zapisu.
             if p == "/api/recipes/draft":
                 drafts = recipe_agent.from_text(body.get("text"), {"book": (body.get("source") or "").strip()[:100]})

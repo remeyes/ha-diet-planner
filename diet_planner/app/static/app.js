@@ -1046,8 +1046,10 @@ function viewShop() {
   const p = S.plan;
   if (!p) return h + `<div class="card empty"><div class="big">${ic("cart")}</div><p>Brak planu na ten tydzień, więc nie ma listy zakupów.</p>
     <a class="btn primary" href="#/tydzien">Przejdź do planu</a></div>`;
-  loadZakupy();
-  const items = p.shopping.items, done = items.filter(i => i.checked), left = items.filter(i => !i.checked);
+  loadZakupy(); loadZakDom();
+  // 1.28.2: ta sama lista co w aplikacji Zakupy – plus pozycje dopisane w Zakupach (tylko bieżący tydzień).
+  // Jedna definicja w obu aplikacjach: „Z diety” = składniki przepisów, „Domowe” = wszystko dopisane ręcznie.
+  const items = [...p.shopping.items, ...(S.week === isoWeek(new Date()) ? zakItems() : [])], done = items.filter(i => i.checked), left = items.filter(i => !i.checked);
   const groups = {};
   left.forEach(i => (groups[i.dept] ??= []).push(i));
   const depts = [...DEPT_ORDER, ...Object.keys(groups).filter(d => !DEPT_ORDER.includes(d))].filter(d => groups[d]);
@@ -1083,13 +1085,21 @@ function itemHtml(i) {
   const opis = [i.extra && !i.checked ? `dokup +${i.extra_text} (${i.bought_text || ""} już masz)` : i.amount_text, i.checked && i.checked_by ? `kupił(a): ${i.checked_by}` : ""].filter(Boolean).map(esc).join(" · ");
   return `<div class="poz item ${i.checked ? "done" : ""}" role="checkbox" tabindex="0" aria-checked="${!!i.checked}" data-act="toggle" data-id="${esc(i.id)}">
     <span class="box">${CHECK}</span>
-    <span class="nm"><span class="n">${esc(i.name)}<span class="plak">${i.custom ? "Dom" : "Dieta"}</span></span>${opis ? `<small>${opis}</small>` : ""}</span>
+    <span class="nm"><span class="n">${esc(i.name)}${i.custom ? "" : `<span class="plak">Dieta</span>`}</span>${opis ? `<small>${opis}</small>` : ""}</span>
     ${i.custom ? `<button class="ico" data-act="edititem" data-id="${esc(i.id)}" aria-label="Zmień: ${esc(i.name)}">${ic("edit")}</button>` : ""}</div>`;
 }
 
 /* ---------- Podpowiedzi przy dodawaniu (baza produktów Diety + rzeczy domowe z integracji Zakupy) ---------- */
 const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/\s+/g, " ").trim();
 const SUG = { list: [], active: -1 };
+// pozycje domowe z integracji Zakupy (odświeżane co 30 s przy oglądaniu listy)
+async function loadZakDom(force) {
+  if (!force && S.zakDomAt && Date.now() - S.zakDomAt < 30000) return;
+  S.zakDomAt = Date.now();
+  try { S.zakDom = (await api("api/zakupy-dom")).items || []; } catch { S.zakDom ??= []; return; }
+  if (S.view === "zakupy") render();
+}
+const zakItems = () => (S.zakDom || []).map(i => ({ ...i, id: "zak:" + i.id, zid: i.id, custom: true, zak: true }));
 async function loadZakupy() {  // raz na 10 min (serwer też trzyma cache); błąd = tylko produkty Diety
   if (S.zakAt && Date.now() - S.zakAt < 600000) return;
   S.zakAt = Date.now();
@@ -1098,7 +1108,7 @@ async function loadZakupy() {  // raz na 10 min (serwer też trzyma cache); bł�
 function suggestions(q) {
   const f = fold(q);
   if (!f) return [];
-  const onList = new Set((S.plan?.shopping.items || []).filter(i => !i.checked).map(i => fold(i.name)));
+  const onList = new Set([...(S.plan?.shopping.items || []), ...zakItems()].filter(i => !i.checked).map(i => fold(i.name)));
   const seen = new Set(), out = [];
   const all = [...(S.data.products || []).map(p => ({ name: p.name, dept: p.dept || "Inne", source: "dieta", uses: 0 })),
     ...(S.zakupy || [])];
@@ -1164,8 +1174,18 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("focusout", e => { if (e.target.matches?.(".add input[role=combobox]")) setTimeout(() => { if (!$(".add")?.contains(document.activeElement)) hideSugg(); }, 150); });
 async function toggleItem(el) {
-  const id = el.dataset.id, it = S.plan.shopping.items.find(i => i.id === id);
+  const id = el.dataset.id, it = S.plan.shopping.items.find(i => i.id === id) || zakItems().find(i => i.id === id);
   if (!it) return;
+  if (it.zak) {  // pozycja z aplikacji Zakupy – zapis tam
+    const checked = !it.checked;
+    el.classList.toggle("done", checked);
+    try {
+      S.zakDom = (await api("api/zakupy-dom/check", { id: it.zid, checked })).items || S.zakDom; render();
+      if (checked) toast(`Odhaczono: ${it.name}`, false, { label: "Cofnij", fn: () => guard(async () => {
+        S.zakDom = (await api("api/zakupy-dom/check", { id: it.zid, checked: false })).items || S.zakDom; render(); }) });
+    } catch (e) { toast("Nie zapisano: " + e.message, true); await loadZakDom(true); render(); }
+    return;
+  }
   const checked = !it.checked;
   el.classList.toggle("done", checked); el.classList.add("leaving");
   setTimeout(async () => {
@@ -2074,7 +2094,7 @@ document.addEventListener("click", e => {
       closeModal(); render(); toast("Dodano przepis i podmieniono danie"); }),
     doswap: () => guard(async () => { setPlan(await api(`api/plans/${S.week}/swap`, { day: S.day, slot: +t.dataset.slot, recipe: t.dataset.recipe || null, seed: Date.now() })); closeModal(); render(); toast("Danie zamienione"); }),
     toggle: () => { if (e.target.closest("[data-act=rmitem],[data-act=edititem]")) return; toggleItem(t); },
-    rmitem: () => guard(async () => { setPlan(await api(`api/plans/${S.week}/shopping`, { op: "remove", id: t.dataset.id })); render(); }),
+    rmitem: () => guard(async () => { if (t.dataset.id.startsWith("zak:")) { S.zakDom = (await api("api/zakupy-dom/remove", { id: t.dataset.id.slice(4) })).items || []; S.editItem = null; return render(); } setPlan(await api(`api/plans/${S.week}/shopping`, { op: "remove", id: t.dataset.id })); render(); }),
     clearShop: () => { if (confirm("Odznaczyć wszystkie pozycje?")) guard(async () => { setPlan(await api(`api/plans/${S.week}/shopping`, { op: "clear" })); render(); }); },
     rfilter: () => { S.rfilter = t.dataset.k; render(); },
     recipe: () => recipeSheet(t.dataset.id),
