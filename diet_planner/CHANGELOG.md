@@ -1,5 +1,12 @@
 # Zmiany
 
+## 1.28.1
+- Dodatek nazywa się „Dieta” (pasek tytułu HA na telefonie).
+- Zakupy jak aplikacja Zakupy: karta podsumowania (zdanie z pogrubioną liczbą, kafle Do kupienia / Z diety / Domowe / Kupione, blok z paskiem i procentem), chipy działów z „Wszystkie” (filtrują listę), wiersze min. 54 px z okrągłym polem 34 px i plakietką „Dom” / „Dieta”. Usuwanie własnej pozycji przeniesione do jej edycji (ołówek).
+- Przepisy: filtry pory posiłku jako osobne chipy 44 px, ikona typu posiłku w kółku na karcie przepisu, małe znaczniki jako plakietki (promień 6 px, bez obwódki, kolor tylko gdy coś znaczy).
+- Ustawienia: podzakładki, wybór osoby i wybory w formularzu (płeć, aktywność) jako chipy; kalkulator w Roboto z cyframi tabelarycznymi.
+- Dziś: plan dnia jako grupa wierszy (godzina, tytuł, kcal osób); bieżący posiłek podbarwiony, zjedzony przekreślony z ✓, pominięty z „Dodaj z powrotem”. Rozwijanie szczegółów zostaje w wierszu.
+
 ## 1.28.0
 - Jedna rama aplikacji z ekranem Dom: boczne menu zniknęło. Każdy widok ma nagłówek strony (tytuł, opis, akcje jako okrągłe przyciski 40 px), a pod nim przypięty pasek zakładek-chipów: Dziś, Tydzień, Zakupy, Przepisy, Ustawienia (z licznikami). Bez dolnego paska na telefonie; nawigację między aplikacjami daje dok HAOS. Tytuł karty: „Dieta”.
 - Przyciski w trzech wariantach, min. 44 px: zwykły, akcja (niebieski tekst na lekkim niebieskim tle) i niebezpieczny (czerwony tekst). Bez pełnych wypełnień kolorem (aktywny dzień, przełączniki, numery kroków). Filtry to te same chipy co zakładki.
