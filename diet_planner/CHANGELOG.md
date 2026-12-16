@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.28.0
+- Jedna rama aplikacji z ekranem Dom: boczne menu zniknęło. Każdy widok ma nagłówek strony (tytuł, opis, akcje jako okrągłe przyciski 40 px), a pod nim przypięty pasek zakładek-chipów: Dziś, Tydzień, Zakupy, Przepisy, Ustawienia (z licznikami). Bez dolnego paska na telefonie; nawigację między aplikacjami daje dok HAOS. Tytuł karty: „Dieta”.
+- Przyciski w trzech wariantach, min. 44 px: zwykły, akcja (niebieski tekst na lekkim niebieskim tle) i niebezpieczny (czerwony tekst). Bez pełnych wypełnień kolorem (aktywny dzień, przełączniki, numery kroków). Filtry to te same chipy co zakładki.
+- Zamiast emoji linie SVG 24 px (w tym ikony typów posiłku w neutralnym kółku). Promienie z tokenów, komplet tokenów `--d-…` z ekranu głównego.
+- Układ: treść wyśrodkowana do 1280 px; w panelu HA zapas 112 px pod dokiem, a okienka i paski przy dole unoszą się nad dok.
+
 ## 1.27.0
 - Wygląd jak ekran główny Home Assistanta: kolory i tokeny HAOS (`--d-…`), ciemny motyw domyślnie, jasny według motywu HA (w panelu) albo systemu (poza HA), pismo HA (Roboto) zamiast Bricolage i tylko rozmiary 11/13/15/20/36. Akcje i postęp na niebiesko, rzeczy wymagające reakcji na różowo, osoby w kolorach serii.
 - Zakupy w układzie list HAOS: zdanie „Do kupienia N pozycji”, blok postępu, grupy działów i wiersze min. 54 px z okrągłym polem odhaczenia (dostępne też z klawiatury).

@@ -39,6 +39,35 @@ const ICON = {
   chef: '<path d="M7 14a4 4 0 0 1-1-7.9A5 5 0 0 1 16 5a4 4 0 0 1 1 7.9V20H7z"/><path d="M7 16h10"/>',
   fridge: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M6 9h12M9 5v2M9 12v3"/>',
   scale: '<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  cart: '<path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+  inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h5a3 3 0 0 0 6 0h5"/>',
+  books: '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17.5 5.5l3.2.8-3.6 13.6-3.2-.8"/>',
+  book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  warn: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="M5 12.5l4.2 4.2L19 7"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2.5 2.5 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>',
+  salt: '<path d="M8 9h8l-1 11H9zM9 9V6.5a3 3 0 0 1 6 0V9M11 13h.01M13 15h.01M11 17h.01"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>',
+  camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  up: '<path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1.3 2.5 3.5L13 9h5.5a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7"/>',
+  down: '<path d="M7 13V4H4v9zM7 13l4 8c2 0 3-1.3 2.5-3.5L13 15h5.5a2 2 0 0 0 2-2.4l-1.3-6.5a2 2 0 0 0-2-1.6H7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+  square: '<rect x="5" y="5" width="14" height="14" rx="3"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
+  retry: '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/>',
+  egg: '<path d="M12 3.5c3.5 0 6 5 6 9a6 6 0 0 1-12 0c0-4 2.5-9 6-9z"/>',
+  apple: '<path d="M12 7c-1.5-1.2-5-1.2-6 1.5-1.2 3.3.5 8 3 10 1.2 1 2 .5 3 0 1 .5 1.8 1 3 0 2.5-2 4.2-6.7 3-10C17 5.8 13.5 5.8 12 7zM12 7c0-2 1-3.5 3-4"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  plate: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+  prev: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
 };
 const ic = (n, cls = "") => `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ""}</svg>`;
 
@@ -56,10 +85,11 @@ const S = {
 // (tak jak tokeny TOK/TOK_J w HAOS dom-ui.js). Sprawdzane co 3 s, bo motyw HA zmienia się bez zdarzenia w iframe.
 const MQ_LIGHT = matchMedia("(prefers-color-scheme: light)");
 function motyw() {
-  let dark;
-  try { const ha = parent !== window && parent.document.querySelector("home-assistant"); dark = ha?.hass?.themes?.darkMode; } catch { /* inny origin */ }
+  let dark, inHA = false;
+  try { const ha = parent !== window && parent.document.querySelector("home-assistant"); inHA = !!ha; dark = ha?.hass?.themes?.darkMode; } catch { /* inny origin */ }
   if (typeof dark !== "boolean") dark = !MQ_LIGHT.matches;
   const root = document.documentElement;
+  root.toggleAttribute("w-ha", inHA); // w panelu HA dok HAOS zajmuje dół ekranu – CSS zostawia pod nim zapas
   if (root.hasAttribute("dom-jasny") === !dark) return;
   root.toggleAttribute("dom-jasny", !dark);
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -189,7 +219,7 @@ async function route() {
   // „Dziś” zawsze pokazuje bieżący tydzień; „Tydzień” i „Zakupy” – tydzień wybrany strzałkami.
   if (S.view === "dzis") S.week = S.data.current_week;
   else if (S.view === "tydzien" || S.view === "zakupy") S.week = S.weekSel || S.data.current_week;
-  document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("active", a.dataset.view === S.view));
+  document.querySelectorAll(".zakl a").forEach(a => { const on = a.dataset.view === S.view; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); if (on) a.scrollIntoView?.({ block: "nearest", inline: "center" }); });
   if (["dzis", "tydzien", "zakupy"].includes(S.view) && S.planWeek !== S.week) await loadPlan(S.week);
   if (S.view === "dzis") await loadNextPrep();
   if (S.view === "przepisy" && S.rtab !== "lib") await loadRecipeTab();
@@ -220,6 +250,8 @@ function render() {
   const v = { dzis: viewToday, tydzien: viewWeek, zakupy: viewShop, przepisy: viewRecipes, ustawienia: viewSettings }[S.view];
   const dl = $(".duplist"), dlTop = dl ? dl.scrollTop : 0;
   $("#view").innerHTML = v();
+  const gl = $("#gl"), hd = $("#view > .head"); // nagłówek strony nad paskiem zakładek (wzór: rama aplikacji HAOS)
+  gl.replaceChildren(...(hd ? [hd] : []));
   document.body.dataset.view = S.view;
   if (dlTop) { const n = $(".duplist"); if (n) n.scrollTop = dlTop; }
   syncWake();
@@ -240,9 +272,9 @@ function weekHead(title, menu = false) {
   const cw = S.data.current_week;
   const when = S.week === cw ? "Ten tydzień" : S.week === shiftWeek(cw, 1) ? "Przyszły tydzień" : S.week === shiftWeek(cw, -1) ? "Poprzedni tydzień" : weekRange(S.week);
   return `<div class="head"><div><h1>${title}</h1><p class="sub">${when}</p></div>
-    <div class="row"><div class="weeknav"><button class="btn ghost icon" data-act="week" data-n="-1" aria-label="Poprzedni tydzień">‹</button>
-    <span>${weekLabel(S.week)}</span><button class="btn ghost icon" data-act="week" data-n="1" aria-label="Następny tydzień">›</button></div>
-    ${menu ? `<button class="btn ghost icon more" data-act="planmenu" aria-label="Opcje planu" title="Opcje planu">⋯</button>` : ""}</div></div>`;
+    <div class="row"><div class="weeknav"><button class="btn ghost icon" data-act="week" data-n="-1" aria-label="Poprzedni tydzień">${ic("prev")}</button>
+    <span>${weekLabel(S.week)}</span><button class="btn ghost icon" data-act="week" data-n="1" aria-label="Następny tydzień">${ic("next")}</button></div>
+    ${menu ? `<button class="btn ghost icon more" data-act="planmenu" aria-label="Opcje planu" title="Opcje planu">${ic("more")}</button>` : ""}</div></div>`;
 }
 function planStale(p) {
   const why = [];
@@ -282,7 +314,7 @@ function staleBanner(p) {
     <button class="btn small primary" data-act="refreshplan">Przelicz porcje</button></div>` : "";
 }
 function emptyPlan(text) {
-  return `<div class="card empty"><div class="big">🗓️</div><h2 style="justify-content:center">Brak planu na ten tydzień</h2>
+  return `<div class="card empty"><div class="big">${ic("cal")}</div><h2 style="justify-content:center">Brak planu na ten tydzień</h2>
     <p>${text}</p><button class="btn primary" data-act="plansheet">Ułóż plan</button></div>`;
 }
 function offDayHtml(di) {  // dzień tygodnia bez planu (ułożono plan tylko na część dni)
@@ -300,7 +332,7 @@ const activeDays = p => p.days.map((d, i) => d.off ? -1 : i).filter(i => i >= 0)
 function dropSheet(day) {  // D3: usuwanie wybranych dni z istniejącego planu
   const p = S.plan, act = activeDays(p);
   S.dropDays = day != null && act.includes(day) ? [day] : [];
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Usuń dni z planu</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>Usuń dni z planu</h2>
     <p class="sub">Zaznacz dni, których nie planujesz (np. wyjazd).</p>
     <div class="filters daypick">${p.days.map((d, i) => d.off
       ? `<button class="off-day" disabled title="Ten dzień jest już poza planem">${SHORT_DAYS[i]} <small>${+d.date.slice(8)}</small></button>`
@@ -360,7 +392,7 @@ async function loadNextPrep() {
 }
 function sessionLine(ses, extra = "") {
   const done = ses.tasks.filter(x => x.checked).length;
-  return `ok. <b>${fmtMin(ses.minutes)}</b>${ses.active && ses.active < ses.minutes ? ` · przy kuchni ~${fmtMin(ses.active)}` : ""} · ${ses.tasks.length} ${plural(ses.tasks.length, "zadanie", "zadania", "zadań")}${done ? ` · ${done}/${ses.tasks.length} ✓` : ""}${extra}`;
+  return `ok. <b>${fmtMin(ses.minutes)}</b>${ses.active && ses.active < ses.minutes ? ` · przy kuchni ~${fmtMin(ses.active)}` : ""} · ${ses.tasks.length} ${plural(ses.tasks.length, "zadanie", "zadania", "zadań")}${done ? ` · ${done}/${ses.tasks.length} ${ic("check")}` : ""}${extra}`;
 }
 
 /* ---------- Widok: Dziś ---------- */
@@ -616,14 +648,14 @@ function mealBody(p, day, m, si, key, r, prep) {
 }
 function planMenu() {
   const p = S.plan;
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Plan · ${weekLabel(p.week)}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>Plan · ${weekLabel(p.week)}</h2>
     <div class="pick">
       <button data-act="refreshplan"><b>⟳ Przelicz porcje</b><br><small>Te same dania, aktualne ustawienia posiłków i cele kcal. Odhaczone zakupy zostają.</small></button>
       <button data-act="plansheet" data-again="1"><b>↻ Ułóż plan od nowa</b><br><small>Nowe dania na cały tydzień – generator albo agent diety.</small></button>
-      ${activeDays(p).length > 1 ? `<button data-act="dropsheet"><b>✕ Usuń dni z planu</b><br><small>Np. wyjazd – dania z tych dni znikną, a lista zakupów się przeliczy.</small></button>` : ""}
+      ${activeDays(p).length > 1 ? `<button data-act="dropsheet"><b>${ic("close")} Usuń dni z planu</b><br><small>Np. wyjazd – dania z tych dni znikną, a lista zakupów się przeliczy.</small></button>` : ""}
       <a class="pickbtn" href="api/plans/${p.week}/export.md" download="${p.week}.md"><b>⤓ Pobierz plan</b><br><small>Plik Markdown z planem, przepisami i listą zakupów.</small></a>
     </div>
-    ${p.agent ? `<details class="info"><summary>🧠 Dlaczego taki plan</summary>${p.agent.wishes ? `<p class="sub">Życzenia: ${esc(p.agent.wishes)}</p>` : ""}<p>${esc(p.agent.summary)}</p>
+    ${p.agent ? `<details class="info"><summary>${ic("brain")} Dlaczego taki plan</summary>${p.agent.wishes ? `<p class="sub">Życzenia: ${esc(p.agent.wishes)}</p>` : ""}<p>${esc(p.agent.summary)}</p>
       ${Object.entries(p.agent.notes || {}).map(([d, n]) => `<p><b>${esc(p.days[+d]?.name || "")}:</b> ${esc(n)}</p>`).join("")}</details>` : ""}
     <details class="info"><summary>Założenia planu</summary><ul>${[...p.assumptions, ...p.warnings].map(a => `<li>${esc(a)}</li>`).join("")}</ul>
       <p class="sub">Ułożony: ${esc(p.generated.replace("T", " "))}${p.refreshed ? ` · przeliczony: ${esc(p.refreshed.replace("T", " "))}` : ""}</p></details>`);
@@ -636,8 +668,8 @@ function taskShort(x) {  // wszystkie składniki – bez ukrywania („+1”)
 }
 /* ---------- Składniki przy krokach: który, ile, jak pokrojony, z której miski ---------- */
 function stepChip(c) {
-  const extra = [c.cut && `✂️ ${c.cut}`, c.bowl && `miska „${niceName(c.bowl)}”`, c.again && `z kroku ${c.again}`].filter(Boolean);
-  return `<span class="schip ${c.seasoning ? "seas" : ""}">${c.seasoning ? "🧂 " : ""}<b>${esc(c.name)}</b> ${esc(c.text)}${extra.length ? `<small> · ${esc(extra.join(" · "))}</small>` : ""}</span>`;
+  const extra = [c.cut && `${ic("scissors")} ${c.cut}`, c.bowl && `miska „${niceName(c.bowl)}”`, c.again && `z kroku ${c.again}`].filter(Boolean);
+  return `<span class="schip ${c.seasoning ? "seas" : ""}">${c.seasoning ? `${ic("salt")} ` : ""}<b>${esc(c.name)}</b> ${esc(c.text)}${extra.length ? `<small> · ${esc(extra.join(" · "))}</small>` : ""}</span>`;
 }
 function stepChips(list) { return list?.length ? `<span class="schips">${list.map(stepChip).join("")}</span>` : ""; }
 function stepsWithChips(steps, si, liAttrs = () => "", extra = () => "") {  // si = {steps: [[chip]], other: [chip]} z planu
@@ -645,7 +677,7 @@ function stepsWithChips(steps, si, liAttrs = () => "", extra = () => "") {  // s
     ${steps.map((st, i) => `<li ${liAttrs(i)}>${esc(st)}${extra(i)}${stepChips(si?.steps?.[i])}</li>`).join("")}`;
 }
 function seasList(list) {
-  return list?.length ? `<p class="sub seaslist">🧂 Przyprawy: ${list.map(x => `<b>${esc(x.name)}</b> ${esc(x.text)}`).join(" · ")}</p>` : "";
+  return list?.length ? `<p class="sub seaslist">${ic("salt")} Przyprawy: ${list.map(x => `<b>${esc(x.name)}</b> ${esc(x.text)}`).join(" · ")}</p>` : "";
 }
 const SEAS_FORMS = { łyżeczka: ["łyżeczka", "łyżeczki", "łyżeczek", "łyżeczki"], łyżka: ["łyżka", "łyżki", "łyżek", "łyżki"],
   szczypta: ["szczypta", "szczypty", "szczypt", "szczypty"], ząbek: ["ząbek", "ząbki", "ząbków", "ząbka"],
@@ -766,7 +798,7 @@ function miseRow(x) {  // cały wiersz to przycisk – wygodnie palcem na iPadzi
       aria-pressed="${x.checked}" aria-label="${x.checked ? "Odznacz" : "Odhacz"}${multi ? " wszystko" : ""}: ${esc(x.product)}">
     ${checkBox(x.checked, multi && some)}
     <div class="mise-b"><div class="mise-h"><span class="tn">${ic(x.meat ? "meat" : "knife")} ${esc(x.product)}</span><b>${esc(x.total_text)}</b></div>
-      ${multi ? `<small class="sub">${x.cuts.length} ${plural(x.cuts.length, "sposób", "sposoby", "sposobów")} krojenia${some && !x.checked ? ` · ${x.cuts.filter(c => c.checked).length}/${x.cuts.length} ✓` : ""}</small><div class="tlinks">${recipeLinks(...miseRecipes(x))}</div>` : `<div class="mise-c">${cutLine(x.cuts[0], x, false)}</div>`}</div></div>`;
+      ${multi ? `<small class="sub">${x.cuts.length} ${plural(x.cuts.length, "sposób", "sposoby", "sposobów")} krojenia${some && !x.checked ? ` · ${x.cuts.filter(c => c.checked).length}/${x.cuts.length} ${ic("check")}` : ""}</small><div class="tlinks">${recipeLinks(...miseRecipes(x))}</div>` : `<div class="mise-c">${cutLine(x.cuts[0], x, false)}</div>`}</div></div>`;
   if (!multi) return head;
   return `<div class="misegrp ${x.checked ? "done" : ""}">${head}<div class="subs">${doneLast(x.cuts, c => `<div class="trow mise sub tap ${c.checked ? "done" : ""}" role="button" tabindex="0" data-anchor="${esc(c.id)}"
       data-act="misetoggle" data-id="${esc(c.id)}" aria-pressed="${c.checked}" aria-label="${c.checked ? "Odznacz" : "Odhacz"}: ${esc(x.product)} – ${esc(c.cut || c.action)}">
@@ -788,14 +820,14 @@ function miseLists(p) {
 }
 function doneLast(list, rowFn, sep = true) {  // nieodhaczone na górze, odhaczone na dole (wyszarzone)
   const todo = list.filter(x => !x.checked), done = list.filter(x => x.checked);
-  return todo.map(rowFn).join("") + (done.length ? `${sep ? `<div class="donesep">✓ Odhaczone (${done.length})</div>` : ""}${done.map(rowFn).join("")}` : "");
+  return todo.map(rowFn).join("") + (done.length ? `${sep ? `<div class="donesep">${ic("check")} Odhaczone (${done.length})</div>` : ""}${done.map(rowFn).join("")}` : "");
 }
 function miseCard(list, title) {
   if (!list?.length) return "";
   const done = list.filter(x => x.checked).length, meat = list.some(x => x.meat) && list.some(x => !x.meat);
   const key = "mise:" + list[0].id;  // karta nie zwija się sama – tylko gdy zwiniesz ją ręcznie
   return `<details class="card misecard cookmode" data-key="${esc(key)}" open><summary><span class="ico">${ic("knife", "big")}</span><div><b>${title}</b>
-    <small class="sub">${list.length} ${plural(list.length, "produkt", "produkty", "produktów")}${done ? ` · ${done}/${list.length} ✓` : ""} · pokrój wszystko naraz, potem gotuj</small></div>${CHEVRON}</summary>
+    <small class="sub">${list.length} ${plural(list.length, "produkt", "produkty", "produktów")}${done ? ` · ${done}/${list.length} ${ic("check")}` : ""} · pokrój wszystko naraz, potem gotuj</small></div>${CHEVRON}</summary>
     ${meat ? `<p class="sub">Najpierw warzywa i owoce, mięso i ryby na końcu – na osobnej desce.</p>` : ""}${doneLast(list, miseRow)}</details>`;
 }
 function cookProgress(units) { return [units.filter(Boolean).length, units.length]; }
@@ -803,7 +835,7 @@ function prepUnits(p) {  // zadania + cięcia ze wszystkich sesji
   return (p.prep?.sessions || []).flatMap(s => [...s.tasks.map(t => t.checked), ...(s.mise || []).flatMap(x => x.cuts.map(c => c.checked))]);
 }
 function cookBar(label, done, total) {
-  return `<div class="cookbar"><div class="cb-t"><b>${label}</b><span>${done}/${total} ✓</span>${wakeBtn()}</div>
+  return `<div class="cookbar"><div class="cb-t"><b>${label}</b><span>${done}/${total} ${ic("check")}</span>${wakeBtn()}</div>
     <div class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></div></div>`;
 }
 function prepView(p) {
@@ -832,7 +864,7 @@ function prepView(p) {
 function prepRefs(p, r) {  // L2: zadania sesji i pozycje krojenia z tym przepisem
   if (!p || !r) return [];
   const has = c => (c.recipe_ids || []).includes(r.id) || (!c.recipe_ids && c.recipes?.includes(r.name));
-  const cut = (x, c) => `${c.cut ? `✂ ${c.cut}` : c.action}${c.split?.length > 1 ? `, miska „${niceName(r.name)}”` : ""}`;
+  const cut = (x, c) => `${c.cut ? `${ic("scissors")} ${c.cut}` : c.action}${c.split?.length > 1 ? `, miska „${niceName(r.name)}”` : ""}`;
   const out = [];
   if (p.prep_mode === "weekly" && p.prep) {
     const sun = addDays(p.days[0].date, -1);
@@ -861,7 +893,7 @@ function inPrepHtml(r) {
 function backBar() {  // L3: powrót do przepisu, z którego przyszło przejście
   const r = S.backRecipe && recipeMap()[S.backRecipe];
   return r ? `<div class="backbar"><span>Z przepisu „${esc(niceName(r.name))}”</span><span class="spacer"></span><button class="btn small" data-act="backrecipe">← Wróć do przepisu</button>
-    <button class="btn small ghost icon" data-act="backclear" aria-label="Zamknij pasek">✕</button></div>` : "";
+    <button class="btn small ghost icon" data-act="backclear" aria-label="Zamknij pasek">${ic("close")}</button></div>` : "";
 }
 function flashAnchor() {  // L3: przewiń, rozwiń i podświetl element sesji / krojenia
   const a = S.pendingAnchor; S.pendingAnchor = null; if (!a) return;
@@ -911,11 +943,11 @@ function swapSheet(si) {
     return { r, per, score, ex: recipeExcluded(r) };
   }).filter(Boolean).sort((a, b) => a.ex - b.ex || a.score - b.score);
   const cls = v => Math.abs(v) < 3 ? "" : v > 0 ? "up" : "down";
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${m.skip ? "Dodaj z powrotem" : "Zamień"}: ${esc(slot.name)}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${m.skip ? "Dodaj z powrotem" : "Zamień"}: ${esc(slot.name)}</h2>
     <p class="sub">${esc(p.days[S.day].name)}${m.batch ? " – zmiana obejmie wszystkie dni tego meal prepu" : ""}. Porcje i lista zakupów przeliczą się same.</p>
     <p class="sub">${m.skip ? "Teraz: <b>pominięty</b> – wybrane danie wróci do dnia, a porcje pozostałych posiłków się zmniejszą." : `Teraz: <b>${esc(niceName(m.name))}</b> · ${persons.map(pe => { const c = cur[pe.id]; return `${esc(pe.name)} B ${Math.round(c[1])} / W ${Math.round(c[2])} / T ${Math.round(c[3])} g`; }).join(" · ")}.`}
       Dania są ułożone od <b>najbardziej podobnego makro</b>; liczby to różnica w gramach przy tej samej kaloryczności porcji.</p>
-    <div class="pick"><button data-act="doswap" data-slot="${si}" data-recipe=""><b>🎲 Losowo</b><br><small>Dowolne pasujące danie</small></button>
+    <div class="pick"><button data-act="doswap" data-slot="${si}" data-recipe=""><b>${ic("dice")} Losowo</b><br><small>Dowolne pasujące danie</small></button>
     ${rows.map((x, i) => `<button data-act="doswap" data-slot="${si}" data-recipe="${esc(x.r.id)}" ${x.ex ? "disabled style='opacity:.5'" : ""}>
         <b>${esc(niceName(x.r.name))}</b>${i < 3 && !x.ex ? ' <span class="chip on">podobne makro</span>' : ""}<br>
         <small>ok. ${x.r.time} min${x.r.meal_prep ? " · na zapas" : ""}${x.ex ? " · wykluczone przez profil" : ""}</small>
@@ -930,7 +962,7 @@ function moveSheet(si, mode) {
   MV = { slot: si, mode: mode || "swap" };
   const p = S.plan, m = p.days[S.day].meals[si], slot = p.slots[si], copy = MV.mode === "copy";
   const days = p.days.map((d, di) => ({ d, di })).filter(x => x.di !== S.day && !x.d.off);
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Inny dzień: ${esc(slot.name)}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>Inny dzień: ${esc(slot.name)}</h2>
     <p class="sub">${esc(p.days[S.day].name)}: <b>${esc(niceName(m.name))}</b>.
       ${copy ? "Wybrany dzień dostanie to samo danie, ten dzień zostaje bez zmian." : "Danie zamieni się miejscami z tym, co jest w wybranym dniu."}
       Porcje i lista zakupów przeliczą się same.</p>
@@ -947,24 +979,24 @@ let Q = null;
 function quickSheet(si) { Q = { slot: si, text: "", image: null, products: null, unknown: [], suggestions: [], loading: "", draft: null }; renderQuick(); }
 function renderQuick() {
   const p = S.plan, slot = p.slots[Q.slot], ai = S.data.ai || {};
-  let h = `<button class="btn ghost icon x" data-act="close">✕</button><h2>⚡ Szybki zamiennik</h2>
+  let h = `<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${ic("bolt")} Szybki zamiennik</h2>
     <p class="sub">${esc(p.days[S.day].name)} · ${esc(slot.name)}. Napisz, co masz, albo zrób zdjęcie lodówki.</p>
     <textarea data-q="text" rows="2" placeholder="np. jajka, szpinak, feta, chleb">${esc(Q.text)}</textarea>
     <div class="row" style="margin-top:8px">
-      <label class="btn small" ${ai.available ? "" : `title="${esc(ai.reason || "")}"`} style="${ai.available ? "" : "opacity:.5;pointer-events:none"}">📷 Zdjęcie
+      <label class="btn small" ${ai.available ? "" : `title="${esc(ai.reason || "")}"`} style="${ai.available ? "" : "opacity:.5;pointer-events:none"}">${ic("camera")} Zdjęcie
         <input type="file" accept="image/*" capture="environment" data-q="image" hidden></label>
       ${Q.image ? `<img src="${Q.image}" alt="" style="height:40px;border-radius:8px"> <button class="btn ghost small" data-act="qnoimg">usuń</button>` : ""}
       <span class="spacer"></span><button class="btn primary small" data-act="qsearch" ${Q.loading ? "disabled" : ""}>${Q.loading === "search" ? "Szukam…" : "Szukaj"}</button></div>
     ${ai.available ? "" : `<p class="sub" style="margin:6px 0 0">Zdjęcia i nowe dania wymagają klucza API. ${esc(ai.reason || "")}</p>`}`;
   if (Q.products) {
     h += `<h3 style="font-size:14px;margin:16px 0 6px">Masz w domu</h3><div class="chips">
-      ${Q.products.map((n, i) => `<span class="chip prodsel">${esc(n)} <b data-act="qrm" data-i="${i}" style="cursor:pointer">✕</b></span>`).join("") || '<span class="sub">nic nie rozpoznano</span>'}
+      ${Q.products.map((n, i) => `<span class="chip prodsel">${esc(n)} <b data-act="qrm" data-i="${i}" style="cursor:pointer">${ic("close")}</b></span>`).join("") || '<span class="sub">nic nie rozpoznano</span>'}
       ${Q.unknown.map(n => `<span class="chip" title="Brak w bazie produktów">${esc(n)}?</span>`).join("")}</div>`;
     h += `<h3 style="font-size:14px;margin:16px 0 6px">Propozycje z bazy</h3><div class="pick">${Q.suggestions.map(s => {
       const need = s.have.length + s.missing.length;
       return `<button data-act="doswap" data-slot="${Q.slot}" data-recipe="${esc(s.recipe)}"><b>${esc(s.name)}</b> <span class="chip ${s.missing.length ? "" : "pc p0"}">${s.have.length}/${need}</span><br>
         <small>ok. ${s.time} min${s.missing.length ? " · brakuje: " + esc(s.missing.join(", ")) : " · masz wszystko"}</small></button>`; }).join("") || '<p class="sub">Żadne danie z bazy nie pasuje.</p>'}</div>`;
-    if (ai.available) h += `<div class="row" style="margin-top:12px"><button class="btn small" data-act="qinvent" ${Q.loading ? "disabled" : ""}>${Q.loading === "invent" ? "Wymyślam…" : "✨ Zaproponuj nowe danie (AI)"}</button></div>`;
+    if (ai.available) h += `<div class="row" style="margin-top:12px"><button class="btn small" data-act="qinvent" ${Q.loading ? "disabled" : ""}>${Q.loading === "invent" ? "Wymyślam…" : `${ic("spark")} Zaproponuj nowe danie (AI)`}</button></div>`;
   }
   if (Q.draft) {
     const n = nutr(Object.fromEntries(Q.draft.ingredients.map(i => [i.product, i.grams])));
@@ -1013,7 +1045,7 @@ function shrinkImage(file) {
 function viewShop() {
   let h = weekHead("Zakupy");
   const p = S.plan;
-  if (!p) return h + `<div class="card empty"><div class="big">🛒</div><p>Brak planu na ten tydzień, więc nie ma listy zakupów.</p>
+  if (!p) return h + `<div class="card empty"><div class="big">${ic("cart")}</div><p>Brak planu na ten tydzień, więc nie ma listy zakupów.</p>
     <a class="btn primary" href="#/tydzien">Przejdź do planu</a></div>`;
   loadZakupy();
   const items = p.shopping.items, done = items.filter(i => i.checked), left = items.filter(i => !i.checked);
@@ -1046,7 +1078,7 @@ function itemHtml(i) {
     <span class="nm">${esc(i.name)}${i.checked && i.checked_by ? `<span class="by">kupił(a): ${esc(i.checked_by)}</span>` : ""}</span>
     ${i.extra && !i.checked ? `<span class="amt extra" title="Plan się zmienił – kupiono już ${esc(i.bought_text || "")}">dokup +${esc(i.extra_text)}<small>${esc(i.bought_text || "")} już masz</small></span>`
       : `<span class="amt">${esc(i.amount_text || "")}</span>`}
-    ${i.custom ? `<button class="btn ghost icon" data-act="rmitem" data-id="${esc(i.id)}" aria-label="Usuń ${esc(i.name)}">✕</button>` : ""}</div>`;
+    ${i.custom ? `<button class="btn ghost icon" data-act="rmitem" data-id="${esc(i.id)}" aria-label="Usuń ${esc(i.name)}">${ic("close")}</button>` : ""}</div>`;
 }
 
 /* ---------- Podpowiedzi przy dodawaniu (baza produktów Diety + rzeczy domowe z integracji Zakupy) ---------- */
@@ -1146,15 +1178,15 @@ async function toggleItem(el) {
 const facts = r => r.nutrition?.per_portion ? r.nutrition.per_portion : (n => ({ kcal: n[0], protein: n[1], carbs: n[2], fat: n[3] }))(nutr(recipeIngr(r)));
 function rateHtml(r) {
   const rt = r.rating || {};
-  return `<span class="rate"><span class="sub">Smakowało?</span><button class="btn small ghost" data-act="rate" data-id="${esc(r.id)}" data-d="1" title="Tak – częściej w planach" aria-label="Smakowało">👍${rt.up ? " " + rt.up : ""}</button>
-    <button class="btn small ghost" data-act="rate" data-id="${esc(r.id)}" data-d="-1" title="Nie – rzadziej w planach" aria-label="Nie smakowało">👎${rt.down ? " " + rt.down : ""}</button></span>`;
+  return `<span class="rate"><span class="sub">Smakowało?</span><button class="btn small ghost" data-act="rate" data-id="${esc(r.id)}" data-d="1" title="Tak – częściej w planach" aria-label="Smakowało">${ic("up")}${rt.up ? " " + rt.up : ""}</button>
+    <button class="btn small ghost" data-act="rate" data-id="${esc(r.id)}" data-d="-1" title="Nie – rzadziej w planach" aria-label="Nie smakowało">${ic("down")}${rt.down ? " " + rt.down : ""}</button></span>`;
 }
 function addSheet() {
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>Dodaj przepis</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>Dodaj przepis</h2>
     <div class="pick">
-      <button data-act="newrecipe"><b>✍️ Wpisz ręcznie</b><br><small>Nazwa, składniki z gramaturą i kroki.</small></button>
-      <button data-act="textsheet"><b>✨ Wklej tekst</b><br><small>Agent przepisów rozpozna składniki i kroki z dowolnego tekstu (AI).</small></button>
-      <button data-act="addbook"><b>📚 Z książki kucharskiej</b><br><small>PDF z tekstem, EPUB lub MOBI – agent wyciągnie wszystkie przepisy (AI).</small></button>
+      <button data-act="newrecipe"><b>${ic("edit")} Wpisz ręcznie</b><br><small>Nazwa, składniki z gramaturą i kroki.</small></button>
+      <button data-act="textsheet"><b>${ic("spark")} Wklej tekst</b><br><small>Agent przepisów rozpozna składniki i kroki z dowolnego tekstu (AI).</small></button>
+      <button data-act="addbook"><b>${ic("books")} Z książki kucharskiej</b><br><small>PDF z tekstem, EPUB lub MOBI – agent wyciągnie wszystkie przepisy (AI).</small></button>
     </div>`);
 }
 function recipeTabs() {  // P1: biblioteka to główny widok; porządkowanie bazy to linki drugiego poziomu
@@ -1211,7 +1243,7 @@ function prodFilterHtml(n) {
   return `<div class="pfilter"><div class="pf-row"><input list="prods-all" placeholder="Wpisz produkt, który masz, i wybierz z listy" data-input="rprod" aria-label="Szukaj przepisów po produktach">
     ${sel.length > 1 ? `<div class="filters mini">${[["all", "Wszystkie"], ["any", "Dowolny"]].map(([k, v]) => `<button class="${S.rmode === k ? "active" : ""}" data-act="rmode" data-k="${k}">${v}</button>`).join("")}</div>` : ""}</div>
     <datalist id="prods-all">${S.data.products.filter(p => !sel.includes(p.name)).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
-    ${sel.length ? `<div class="chips">${sel.map(x => `<span class="chip prodsel">${esc(x)} <button class="x" data-act="rprodrm" data-name="${esc(x)}" aria-label="Usuń ${esc(x)}">✕</button></span>`).join("")}
+    ${sel.length ? `<div class="chips">${sel.map(x => `<span class="chip prodsel">${esc(x)} <button class="x" data-act="rprodrm" data-name="${esc(x)}" aria-label="Usuń ${esc(x)}">${ic("close")}</button></span>`).join("")}
       <button class="btn small ghost" data-act="rprodclear">Wyczyść</button><small class="sub">${n} ${n === 1 ? "przepis" : "przepisów"}${sel.length > 1 ? (S.rmode === "all" ? " z każdym z nich" : " z którymkolwiek") : ""}</small></div>` : ""}</div>`;
 }
 function langNote() {
@@ -1263,7 +1295,7 @@ function viewProducts() {
 function productSheet(name) {
   const p = prodMap()[name]; if (!p) { closeModal(); render(); return; }
   const used = (usageMap()[name] || []).sort((a, b) => a.r.name.localeCompare(b.r.name, "pl"));
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${esc(p.name)}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${esc(p.name)}</h2>
     <p class="sub">${esc(p.dept || "Inne")}${(p.tags || []).length ? " · zawiera: " + esc(p.tags.join(", ")) : ""}${p.estimated ? " · wartości szacunkowe" : ""}${p.unit === "ml" ? " · liczony w ml" : ""}${p.piece ? ` · 1 ${esc(p.piece_name || "szt.")} ≈ ${p.piece} g` : ""}</p>
     ${p.placeholder ? '<div class="alert">Produkt dodany automatycznie przy przenosinach bazy – uzupełnij wartości odżywcze.</div>' : ""}
     <div class="tscroll"><table class="ing macro"><thead><tr><th>na 100 g</th><th>kcal</th><th>B</th><th>W</th><th>T</th><th>Bł</th></tr></thead>
@@ -1290,10 +1322,10 @@ async function productAction(path, body, msg) {
   const out = await api(path, body); S.data.products = out.products; S.data.recipes = out.recipes;
   toast(msg); return out;
 }
-const SLOT_ICON = { sniadanie: "🍳", przekaska: "🍎", obiad: "🍲", kolacja: "🌙" };
+const SLOT_ICON = { sniadanie: "egg", przekaska: "apple", obiad: "pot", kolacja: "moon" };
 function slotIcon(r) {
   const s0 = (r.slots || [])[0] || "obiad";
-  return `<div class="ricon s-${s0}" aria-hidden="true">${SLOT_ICON[s0] || "🍽️"}</div>`;
+  return `<div class="ricon s-${s0}" aria-hidden="true">${ic(SLOT_ICON[s0] || "plate")}</div>`;
 }
 function aiNote() {
   const a = S.data.ai || {};
@@ -1316,7 +1348,7 @@ function bulkBar(kind, n, actions) {
 function viewInbox() {
   if (S.tabErr) return tabError();
   if (!S.inbox) return '<div class="loading">Wczytywanie…</div>';
-  if (!S.inbox.length) return `<div class="card empty"><div class="big">📥</div><p>Brak przepisów do przejrzenia. Dodaj przepis z tekstu albo zaimportuj książkę.</p></div>`;
+  if (!S.inbox.length) return `<div class="card empty"><div class="big">${ic("inbox")}</div><p>Brak przepisów do przejrzenia. Dodaj przepis z tekstu albo zaimportuj książkę.</p></div>`;
   const ids = new Set(S.inbox.map(d => d.id)); for (const x of [...S.sel.inbox]) if (!ids.has(x)) S.sel.inbox.delete(x);
   const clean = S.inbox.filter(d => !d.warnings.length).length, list = inboxFiltered(), sel = S.sel.inbox;
   const books = [...new Set(S.inbox.map(inboxBook).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pl"));
@@ -1331,7 +1363,7 @@ function viewInbox() {
     <div class="grid-r">${list.map(d => { const r = d.recipe, n = d.nutrition.per_portion;
       return `<div class="card rcard draft ${sel.has(d.id) ? "picked" : ""}">${slotIcon(r)}<div class="rmain"><h3><label class="selbox"><input type="checkbox" data-sel="inbox" data-k="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""} aria-label="Zaznacz ${esc(r.name)}"> ${esc(niceName(r.name))}</label></h3>
         <div class="meta">${r.slots.map(s => SLOTS[s]).join(" · ")} · ${r.time} min${r.meal_prep ? " · na zapas" : ""}${d.servings_source ? ` · w źródle ${d.servings_source} porcji` : ""}</div>
-        <div class="chips">${r.source?.book ? `<span class="chip book">📖 ${esc(r.source.book)}</span>` : ""}${r.source?.chapter ? `<span class="chip">${esc(r.source.chapter)}</span>` : ""}
+        <div class="chips">${r.source?.book ? `<span class="chip book">${ic("book")} ${esc(r.source.book)}</span>` : ""}${r.source?.chapter ? `<span class="chip">${esc(r.source.chapter)}</span>` : ""}
           ${d.new_products.map(p => `<span class="chip tag" title="${p.kcal} kcal/100 g – wartości szacunkowe">nowy: ${esc(p.name)}</span>`).join("")}</div>
         <div class="meta"><b>${fmt(n.kcal)} kcal</b> · B ${Math.round(n.protein)} / W ${Math.round(n.carbs)} / T ${Math.round(n.fat)} · ${d.nutrition.grams} g</div>
         <div class="meta">${r.ingredients.map(i => `${esc(i.product)} ${i.grams} g`).join(" · ")}</div>
@@ -1344,7 +1376,7 @@ function viewInbox() {
     ${bulkBar("inbox", sel.size, `<button class="btn small primary" data-act="acceptsel">Zatwierdź zaznaczone</button><button class="btn small danger" data-act="rejectsel">Odrzuć zaznaczone</button>`)}`;
 }
 const STATUS = { new: "nowy", ready: "gotowy do importu", importing: "importowanie…", paused: "wstrzymany", done: "zaimportowany", error: "błąd" };
-const BSTATUS = { library: ["✅", "W bibliotece"], inbox: ["📥", "Do przejrzenia"], new: ["⬜", "Niezaimportowany"], rejected: ["✕", "Odrzucony"] };
+const BSTATUS = { library: ["check", "W bibliotece"], inbox: ["inbox", "Do przejrzenia"], new: ["square", "Niezaimportowany"], rejected: ["close", "Odrzucony"] };
 const selKey = (f, k) => f + "\u0000" + k;
 function bookRows(b) {
   const f = S.fb, q = f.q.toLowerCase();
@@ -1373,7 +1405,7 @@ function viewBooks() {
       const pct = b.scanning ? Math.round(b.toc_chunks_done / (b.toc_total || 1) * 100) : b.status === "importing" || (b.running && b.chunks_total) ? Math.round(b.chunks_done / (b.chunks_total || 1) * 100) : 0;
       return `<details class="card book bk" data-file="${esc(b.file)}" ${open ? "open" : ""}><summary><span class="bk-title"><b>${esc(b.title)}</b>
           <small class="sub">${esc(b.file)} · ${mb(b.size)}</small></span>
-        <span class="chips">${c.library ? `<span class="chip st-library">✅ ${c.library}</span>` : ""}${c.inbox ? `<span class="chip st-inbox">📥 ${c.inbox}</span>` : ""}${c.new ? `<span class="chip st-new">⬜ ${c.new}</span>` : ""}${c.rejected ? `<span class="chip st-rejected">✕ ${c.rejected}</span>` : ""}
+        <span class="chips">${c.library ? `<span class="chip st-library">${ic("check")} ${c.library}</span>` : ""}${c.inbox ? `<span class="chip st-inbox">${ic("inbox")} ${c.inbox}</span>` : ""}${c.new ? `<span class="chip st-new">${ic("square")} ${c.new}</span>` : ""}${c.rejected ? `<span class="chip st-rejected">${ic("close")} ${c.rejected}</span>` : ""}
           ${b.running ? `<span class="chip split">${b.scanning ? "skanowanie…" : "importowanie…"}</span>` : !b.toc_done ? '<span class="chip">bez spisu</span>' : ""}</span></summary>
         ${b.running ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
         ${!b.toc_done ? `<p class="sub">${b.catalog.length ? "Pokazuję przepisy już zaimportowane z tej książki." : "Brak zaimportowanych przepisów."} Zeskanuj spis przepisów, żeby zobaczyć wszystkie i wybrać, które zaimportować.</p>` : ""}
@@ -1382,17 +1414,17 @@ function viewBooks() {
         ${e && b.status !== "done" ? `<p class="sub">Koszt importu całości: <b>${usdTxt(e.usd)}</b> (${e.chunks} fragm., model ${esc(e.model)})</p>` : ""}
         ${b.errors.length ? `<details class="info"><summary>Uwagi (${b.errors.length})</summary><ul>${b.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
         <div class="row">${b.running ? `<button class="btn small" data-act="bcancel">⏸ Wstrzymaj</button>`
-          : `${!b.toc_done ? (se ? `<button class="btn small primary" data-act="bscan" data-f="${esc(b.file)}" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>${b.toc_chunks_done ? "▶ Wznów skan" : "🔎 Skanuj spis przepisów"}</button>`
-              : `<button class="btn small" data-act="bscanest" data-f="${esc(b.file)}">🔎 Oszacuj skan spisu</button>`) : `<button class="btn small ghost" data-act="bscanest" data-f="${esc(b.file)}" title="Skanuj ponownie">↻ Spis</button>`}
+          : `${!b.toc_done ? (se ? `<button class="btn small primary" data-act="bscan" data-f="${esc(b.file)}" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>${b.toc_chunks_done ? "▶ Wznów skan" : `${ic("search")} Skanuj spis przepisów`}</button>`
+              : `<button class="btn small" data-act="bscanest" data-f="${esc(b.file)}">${ic("search")} Oszacuj skan spisu</button>`) : `<button class="btn small ghost" data-act="bscanest" data-f="${esc(b.file)}" title="Skanuj ponownie">↻ Spis</button>`}
              ${b.status !== "done" && b.status !== "error" ? (e ? `<button class="btn small" data-act="bimport" data-f="${esc(b.file)}" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>${b.status === "paused" ? "▶ Wznów import całości" : "Importuj całość"}</button>`
                : `<button class="btn small ghost" data-act="bestimate" data-f="${esc(b.file)}">Oszacuj import całości</button>`) : ""}`}
           <span class="spacer"></span>${b.running ? "" : `<button class="btn small ghost danger" data-act="bdelete" data-f="${esc(b.file)}">Usuń plik</button>`}</div>
-        <div class="blist">${rows.map(r => { const k = selKey(b.file, r.key), [ic, lab] = BSTATUS[r.status], can = selectable(r);
+        <div class="blist">${rows.map(r => { const k = selKey(b.file, r.key), [sic, lab] = BSTATUS[r.status], can = selectable(r);
           return `<div class="brow st-${r.status} ${sel.has(k) ? "picked" : ""}"><label class="selbox">${can ? `<input type="checkbox" data-sel="books" data-k="${esc(k)}" ${sel.has(k) ? "checked" : ""} aria-label="Zaznacz ${esc(r.title)}">` : '<span class="cbx-sp"></span>'}</label>
             <span class="btxt">${r.recipe_id ? `<button class="plink" data-act="recipe" data-id="${esc(r.recipe_id)}">${esc(niceName(r.title))}</button>` : r.draft_id ? `<button class="plink" data-act="rtab" data-k="inbox">${esc(niceName(r.title))}</button>` : esc(niceName(r.title))}
               ${r.chapter ? `<small class="sub">${esc(r.chapter)}</small>` : ""}</span>
-            ${r.kcal ? `<small class="sub">${fmt(r.kcal)} kcal</small>` : ""}<span class="chip st-${r.status}" title="${lab}">${ic} ${lab}</span></div>`; }).join("") || '<p class="sub">Brak przepisów dla wybranych filtrów.</p>'}</div></details>`; }).join("") ||
-      '<div class="card empty"><div class="big">📚</div><p>Brak książek w folderze albo przepisów dla wybranych filtrów.</p></div>'}
+            ${r.kcal ? `<small class="sub">${fmt(r.kcal)} kcal</small>` : ""}<span class="chip st-${r.status}" title="${lab}">${ic(sic)} ${lab}</span></div>`; }).join("") || '<p class="sub">Brak przepisów dla wybranych filtrów.</p>'}</div></details>`; }).join("") ||
+      `<div class="card empty"><div class="big">${ic("books")}</div><p>Brak książek w folderze albo przepisów dla wybranych filtrów.</p></div>`}
     ${bulkBar("books", sel.size, `<button class="btn small primary" data-act="bimportsel" ${S.data.ai?.available && !anyRunning ? "" : "disabled"}>Importuj zaznaczone</button>`)}`;
 }
 async function loadRecipeTab() {
@@ -1405,11 +1437,11 @@ async function loadRecipeTab() {
   }
 }
 function tabError() {
-  return `<div class="card empty"><div class="big">⚠️</div><p>Nie udało się wczytać listy.</p><p class="sub">${esc(S.tabErr)}</p>
+  return `<div class="card empty"><div class="big">${ic("warn")}</div><p>Nie udało się wczytać listy.</p><p class="sub">${esc(S.tabErr)}</p>
     <button class="btn small" data-act="rtab" data-k="${S.rtab}">Spróbuj ponownie</button></div>`;
 }
 function textSheet() {
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>✨ Przepis z tekstu</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${ic("spark")} Przepis z tekstu</h2>
     <p class="sub">Wklej przepis (np. z książki, strony albo notatki). Agent przepisów rozpozna składniki, przeliczy je na gramy na porcję i doda szkic do zakładki „Do przejrzenia”. Kalorie policzy aplikacja.</p>
     ${aiNote()}<textarea id="t-text" rows="10" placeholder="Nazwa, składniki z ilościami, sposób przygotowania…"></textarea>
     <label class="l" style="margin-top:10px">Źródło (opcjonalnie)</label><input id="t-src" placeholder="np. tytuł książki">
@@ -1423,7 +1455,7 @@ function planSheet(again, day) {
   const ws = weekStart(S.week), cur = S.week === isoWeek(new Date()), td = weekdayIdx(), n = S.data.plan_length || 7;
   const label = i => { const d = new Date(ws); d.setUTCDate(ws.getUTCDate() + i); return `${SHORT_DAYS[i]} <small>${d.getUTCDate()}</small>`; };
   const hasPlan = !!S.plan && S.planWeek === S.week;
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${again ? "Ułóż plan od nowa" : "Ułóż plan"} · ${S.week.replace("-", " ")}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${again ? "Ułóż plan od nowa" : "Ułóż plan"} · ${S.week.replace("-", " ")}</h2>
     <label class="l" style="margin-top:8px">Na które dni?</label>
     <div class="filters daypick">${[0, 1, 2, 3, 4, 5, 6].map(i => { const on = S.genDays.includes(i);
       return `<button class="${on ? "active" : ""} ${cur && i < td ? "past" : ""}" data-act="daypick" data-d="${i}" aria-pressed="${on}">${label(i)}</button>`; }).join("")}</div>
@@ -1440,8 +1472,8 @@ function planSheet(again, day) {
       <div class="filters">${[[60, "1 h"], [90, "1,5 h"], [120, "2 h"], [180, "3 h"], [0, "Bez limitu"]].map(([k, v]) =>
         `<button class="${(S.prepLimit ??= S.plan?.prep_limit ?? 120) === k ? "active" : ""}" data-act="preplimit" data-m="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Plan zamieni najbardziej pracochłonne dania na prostsze, żeby sesja zmieściła się w tym czasie.</p></div>
-    <div class="pick"><button data-act="dogenerate" data-mode="code"><b>⚙️ Generator</b><br><small>Szybko i bez AI: losuje dania z biblioteki według ustawień, alergii i ocen.</small></button></div>
-    <div class="card" style="margin-top:12px"><b>🧠 Agent diety (AI)</b><p class="sub">Dobiera dania pod Wasze preferencje, sezon, oceny 👍/👎, historię i życzenia, chętnie z Twoich książek. Porcje i kalorie dalej liczy aplikacja, a alergie są pilnowane przez kod.</p>
+    <div class="pick"><button data-act="dogenerate" data-mode="code"><b>${ic("gear")} Generator</b><br><small>Szybko i bez AI: losuje dania z biblioteki według ustawień, alergii i ocen.</small></button></div>
+    <div class="card" style="margin-top:12px"><b>${ic("brain")} Agent diety (AI)</b><p class="sub">Dobiera dania pod Wasze preferencje, sezon, oceny ${ic("up")}/${ic("down")}, historię i życzenia, chętnie z Twoich książek. Porcje i kalorie dalej liczy aplikacja, a alergie są pilnowane przez kod.</p>
       ${a.available ? "" : `<div class="alert">${esc(a.reason || "AI niedostępne")}</div>`}
       <textarea id="g-wishes" rows="3" placeholder="Życzenia na ten tydzień, np. więcej ryb, w piątek pizza, coś z dyni"></textarea>
       <div class="row" style="margin-top:10px"><span class="sub">Model: ${esc(a.tasks?.diet?.label || a.model || "—")}${a.tasks?.diet?.fallback_label ? ` (zapasowy: ${esc(a.tasks.diet.fallback_label)})` : ""} · trwa ok. 30–90 s</span><span class="spacer"></span>
@@ -1517,10 +1549,10 @@ function macroTable(r) {
 }
 function recipeSheet(id) {
   const r = recipeMap()[id], P = prodMap(), n = nutr(recipeIngr(r));
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${esc(niceName(r.name))}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${esc(niceName(r.name))}</h2>
     <p class="sub">${r.slots.map(s => SLOTS[s]).join(" · ")} · ok. ${r.time} min${r.meal_prep ? " · nadaje się na zapas" : ""}</p>
-    ${bookTitle(r.source?.book) ? `<p class="sub">📖 ${esc(bookTitle(r.source.book))}${r.source.chapter ? " · " + esc(r.source.chapter) : ""}</p>` : ""}
-    ${r.translated_from ? `<p class="sub">🌐 Przetłumaczone na polski${r.translated_from !== "?" && r.translated_from !== "xx" ? ` z: ${esc(r.translated_from)}` : ""}${r.original_name ? ` · oryginał: „${esc(r.original_name)}”` : ""}</p>` : ""}
+    ${bookTitle(r.source?.book) ? `<p class="sub">${ic("book")} ${esc(bookTitle(r.source.book))}${r.source.chapter ? " · " + esc(r.source.chapter) : ""}</p>` : ""}
+    ${r.translated_from ? `<p class="sub">${ic("globe")} Przetłumaczone na polski${r.translated_from !== "?" && r.translated_from !== "xx" ? ` z: ${esc(r.translated_from)}` : ""}${r.original_name ? ` · oryginał: „${esc(r.original_name)}”` : ""}</p>` : ""}
     <p class="sub">Gramatury bazowe – w planie są automatycznie skalowane do kalorii każdej osoby.${r.nutrition?.estimated_products?.length ? ` Szacunkowe wartości: ${esc(r.nutrition.estimated_products.join(", "))}.` : ""}</p>
     ${servingLine(r)}
     ${macroTable(r)}
@@ -1548,7 +1580,7 @@ function recipeEditor(r) {
 }
 function renderEditor() {
   const n = nutr(Object.fromEntries(draft.ingredients.filter(i => i.product).map(i => [i.product, num(i.grams) || 0])));
-  openModal(`<button class="btn ghost icon x" data-act="close">✕</button><h2>${draft.id ? "Edytuj przepis" : "Nowy przepis"}</h2>
+  openModal(`<button class="btn ghost icon x" data-act="close">${ic("close")}</button><h2>${draft.id ? "Edytuj przepis" : "Nowy przepis"}</h2>
     <div class="fgrid" style="margin-top:12px"><div class="field wide"><label class="l">Nazwa</label><input data-d="name" value="${esc(draft.name)}"></div>
     <div class="field"><label class="l">Czas (min)</label><input inputmode="numeric" data-d="time" value="${esc(draft.time)}"></div>
     <div class="field"><label class="l">Posiłek</label><div class="checks">${Object.entries(SLOTS).map(([k, v]) => `<label><input type="checkbox" data-dslot="${k}" ${draft.slots.includes(k) ? "checked" : ""}>${v}</label>`).join("")}</div></div>
@@ -1560,17 +1592,17 @@ function renderEditor() {
     <datalist id="prods">${S.data.products.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     ${draft.ingredients.map((i, k) => `<div class="ing-row"><input list="prods" placeholder="Produkt" data-ing="${k}" data-f="product" value="${esc(i.product)}">
       <input inputmode="decimal" placeholder="g" data-ing="${k}" data-f="grams" value="${esc(i.grams)}">
-      <button class="btn ghost icon" data-act="rming" data-k="${k}">✕</button></div>`).join("")}
+      <button class="btn ghost icon" data-act="rming" data-k="${k}">${ic("close")}</button></div>`).join("")}
     <div class="row"><button class="btn small" data-act="adding">+ Składnik</button><button class="btn small ghost" data-act="newprod">+ Nowy produkt do bazy</button>
       <span class="spacer"></span><small class="sub">${fmt(n[0])} kcal · B ${Math.round(n[1])} / W ${Math.round(n[2])} / T ${Math.round(n[3])}</small></div>
     <div id="prodform"></div>
-    <label class="l" style="margin-top:14px">🔥 Przed gotowaniem <small class="sub">– jedna uwaga w linii, np. „Rozgrzej piekarnik do 200°C”</small></label>
+    <label class="l" style="margin-top:14px">${ic("flame")} Przed gotowaniem <small class="sub">– jedna uwaga w linii, np. „Rozgrzej piekarnik do 200°C”</small></label>
     <textarea data-d="prep_notes" rows="3" placeholder="Rozgrzej piekarnik do 200°C (góra–dół)&#10;Wyłóż blachę papierem do pieczenia">${esc(draft.prep_notes)}</textarea>
-    <label class="l" style="margin-top:14px">🔪 Przygotowanie składników <small class="sub">– „produkt: czynność | jak pokroić” w linii; aplikacja sumuje je z innych dań i każe zrobić na początku gotowania</small></label>
+    <label class="l" style="margin-top:14px">${ic("knife")} Przygotowanie składników <small class="sub">– „produkt: czynność | jak pokroić” w linii; aplikacja sumuje je z innych dań i każe zrobić na początku gotowania</small></label>
     <textarea data-d="mise" rows="3" placeholder="cebula: obierz i pokrój w kostkę | kostka 1 cm&#10;papryka czerwona: umyj, usuń gniazdo i pokrój | paski 0,5 cm">${esc(draft.mise)}</textarea>
     <label class="l" style="margin-top:14px">Przygotowanie krok po kroku <small class="sub">– jeden krok w linii, bez gramatur</small></label>
     <textarea data-d="steps" rows="8" placeholder="Pokrój cebulę w kostkę.&#10;Zeszklij ją na średnim ogniu, ok. 3 min.">${esc(draft.steps)}</textarea>
-    ${draft.meal_prep ? `<label class="l" style="margin-top:14px">🧊 Przechowywanie i odgrzewanie</label>
+    ${draft.meal_prep ? `<label class="l" style="margin-top:14px">${ic("snow")} Przechowywanie i odgrzewanie</label>
     <textarea data-d="storage" rows="2" placeholder="W szczelnym pojemniku w lodówce do 2 dni. Odgrzej na patelni z łyżką wody.">${esc(draft.storage)}</textarea>` : ""}
     <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" data-act="close">Anuluj</button><button class="btn primary" data-act="saverecipe">Zapisz przepis</button></div>`);
 }
@@ -1721,7 +1753,7 @@ function mealsHtml() {
       <td style="width:70px"><input inputmode="decimal" data-meal="${i}" data-mf="share" value="${esc(m.share)}"></td>
       <td style="width:92px"><select data-meal="${i}" data-mf="shared">${["", "tak", "nie"].map(o => `<option value="${o}" ${m.shared === o ? "selected" : ""}>${o || "—"}</option>`).join("")}
         ${m.shared && !["tak", "nie"].includes(m.shared) ? `<option selected>${esc(m.shared)}</option>` : ""}</select></td>
-      <td style="width:40px"><button class="btn ghost icon" data-act="delmeal" data-i="${i}">✕</button></td></tr>`).join("")}</tbody></table>
+      <td style="width:40px"><button class="btn ghost icon" data-act="delmeal" data-i="${i}">${ic("close")}</button></td></tr>`).join("")}</tbody></table>
     <div class="row" style="margin-top:8px"><button class="btn small" data-act="addmeal">+ Dodaj posiłek</button></div>
     <div class="alert" id="meal-warn" style="margin:10px 0 0"></div></div>`;
 }
@@ -1755,7 +1787,7 @@ function aiCard() {
   const dirty = Object.entries(S.aiEdit).some(([t, v]) => v.model !== tasks[t]?.model || v.fallback !== tasks[t]?.fallback);
   const res = S.aiTest || {};
   return `<div class="card"><h2>Modele AI <small>${a.available ? "aktywne" : "wyłączone"}</small></h2>
-    <div class="provs">${Object.entries(prov).map(([p, v]) => `<span class="chip ${v.ready ? "on" : ""}" title="${esc(v.reason || "gotowy")}">${v.ready ? "✓" : "✕"} ${esc(v.label)}</span>`).join("")}</div>
+    <div class="provs">${Object.entries(prov).map(([p, v]) => `<span class="chip ${v.ready ? "on" : ""}" title="${esc(v.reason || "gotowy")}">${v.ready ? ic("check") : ic("close")} ${esc(v.label)}</span>`).join("")}</div>
     <p class="sub">Klucze API wpisujesz w <b>Konfiguracji dodatku</b> w HA (<code>api_key</code> dla Anthropic, <code>google_api_key</code>, <code>xai_api_key</code>, <code>openai_api_key</code>), lokalnie w pliku <code>.env</code>. Nie są wysyłane do przeglądarki.</p>
     <datalist id="ai-models">${cat.map(m => `<option value="${esc(m.id)}">${esc(m.label)} · ${price(m.id)} za 1M tokenów${m.vision ? "" : " · bez zdjęć"}${readyP(m.id.split(":")[0]) ? "" : " · brak klucza"}</option>`).join("")}</datalist>
     <div class="aitasks">${Object.entries(S.aiEdit).map(([t, v]) => { const st = tasks[t] || {}, r = res[t];
@@ -1785,7 +1817,7 @@ function instrCard() {
   const e = s.estimate && s.estimate.choice === S.instrModel ? s.estimate : null;
   const total = s.done + s.pending, pct = total ? Math.round(s.done / total * 100) : 0;
   return `<div class="card" id="instr"><h2>Instrukcje, porcjowanie i meal prep <small>${s.running ? "rozpisywanie…" : s.pending ? `${s.pending} do rozpisania` : "gotowe"}</small></h2>
-    <p class="sub">Agent przepisów rozpisuje każdy przepis na: <b>🔥 przed gotowaniem</b> (np. rozgrzanie piekarnika), <b>kroki</b> i <b>🧊 przechowywanie</b> przy daniach na zapas, a także ustala <b>porcjowanie</b> (wspólny garnek, sztuki albo każdy osobno) i <b>etapy meal prepu</b> (co zrobić w niedzielę, co mrozić, co na świeżo).
+    <p class="sub">Agent przepisów rozpisuje każdy przepis na: <b>${ic("flame")} przed gotowaniem</b> (np. rozgrzanie piekarnika), <b>kroki</b> i <b>${ic("snow")} przechowywanie</b> przy daniach na zapas, a także ustala <b>porcjowanie</b> (wspólny garnek, sztuki albo każdy osobno) i <b>etapy meal prepu</b> (co zrobić w niedzielę, co mrozić, co na świeżo).
       Składniki, gramatury i kalorie się nie zmieniają. Przed pierwszym uruchomieniem zapisuje się kopia bazy <code>diet.before-instructions.db</code>.</p>
     ${s.pending ? `<p class="sub">Do rozpisania: ${s.pending_recipes} w bibliotece, ${s.pending_drafts} w „Do przejrzenia”.</p>` : ""}
     ${s.running || (s.status === "paused" && s.done) ? `<div class="bar"><i style="width:${pct}%"></i></div><p class="sub">${s.done} gotowe z ${total}</p>` : ""}
@@ -1795,7 +1827,7 @@ function instrCard() {
       ${e ? `<p class="sub">Szacowany koszt: <b>${usdTxt(e.usd)}</b> (${e.recipes} przepisów, ${e.batches} zapytań)</p>` : ""}` : ""}
     <div class="row">${s.running ? `<button class="btn small" data-act="icancel">⏸ Wstrzymaj</button>`
       : s.pending ? `${e ? "" : `<button class="btn small" data-act="iestimate">Oszacuj koszt</button>`}
-        <button class="btn small primary" data-act="istart" ${S.data.ai?.available ? "" : "disabled"}>${s.status === "paused" ? "▶ Wznów" : "✨ Rozpisz instrukcje"}</button>` : ""}</div></div>`;
+        <button class="btn small primary" data-act="istart" ${S.data.ai?.available ? "" : "disabled"}>${s.status === "paused" ? "▶ Wznów" : `${ic("spark")} Rozpisz instrukcje`}</button>` : ""}</div></div>`;
 }
 let instrLoading = false;
 async function loadInstr() {
@@ -1821,7 +1853,7 @@ function trCard() {
     ${s.kept_titles?.length && !s.running ? `<div class="alert info"><b>${s.kept_titles.length}</b> ${s.kept_titles.length === 1 ? "tytuł został" : "tytułów zostało"} bez tłumaczenia, choć ${s.kept_titles.length === 1 ? "jest" : "są"} w obcym języku.
       Możesz przetłumaczyć je ponownie (najlepiej modelem „Dokładniejszy”) albo zmienić ręcznie w edycji przepisu.
       <details><summary>Pokaż</summary><ul>${s.kept_titles.map(x => `<li>${esc(x.name)}</li>`).join("")}</ul></details>
-      <div class="row" style="margin-top:6px"><button class="btn small" data-act="trretry">🔁 Przetłumacz tytuły ponownie</button></div></div>` : ""}
+      <div class="row" style="margin-top:6px"><button class="btn small" data-act="trretry">${ic("retry")} Przetłumacz tytuły ponownie</button></div></div>` : ""}
     ${s.product_suggestions?.length ? `<p class="sub">Propozycje polskich nazw produktów: ${s.product_suggestions.length} – <button class="btn small ghost" data-act="goprod">Przejrzyj w zakładce Produkty →</button></p>` : ""}
     ${s.renamed?.length ? `<details class="info"><summary>Zmienione nazwy produktów (${s.renamed.length})</summary><ul>${s.renamed.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
     ${s.errors?.length ? `<details class="info"><summary>Uwagi (${s.errors.length})</summary><ul>${s.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
@@ -1830,7 +1862,7 @@ function trCard() {
       ${e ? `<p class="sub">Szacowany koszt: <b>${usdTxt(e.usd)}</b> (${e.recipes} przepisów)</p>` : ""}` : ""}
     <div class="row">${s.running ? `<button class="btn small" data-act="trcancel">⏸ Wstrzymaj</button>`
       : todo ? `${e ? "" : `<button class="btn small" data-act="trestimate">Oszacuj koszt</button>`}
-        <button class="btn small primary" data-act="trstart" ${S.data.ai?.available ? "" : "disabled"}>${s.status === "paused" ? "▶ Wznów" : "🌐 Sprawdź i przetłumacz"}</button>` : ""}</div></div>`;
+        <button class="btn small primary" data-act="trstart" ${S.data.ai?.available ? "" : "disabled"}>${s.status === "paused" ? "▶ Wznów" : `${ic("globe")} Sprawdź i przetłumacz`}</button>` : ""}</div></div>`;
 }
 let trLoading = false;
 async function loadTr() {
@@ -1881,7 +1913,6 @@ document.addEventListener("click", e => {
   const a = t.dataset.act;
   if (t.tagName === "A") return;
   e.preventDefault();
-  if (a === "navtoggle") return toggleNav();
   const acts = {
     week: () => guard(async () => { S.weekSel = S.week = shiftWeek(S.week, +t.dataset.n); S.wday = null; S.open.clear(); await loadPlan(S.week); render(); }),
     day: () => { S.wday = t.dataset.i === "prep" ? "prep" : +t.dataset.i; S.open.clear(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
@@ -2174,32 +2205,6 @@ document.addEventListener("click", e => {
 });
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 
-/* ---------- Zwijane menu (komputer) ---------- */
-function syncNavToggle() {
-  const c = $(".shell").classList.contains("nav-collapsed"), b = $(".nav-toggle"); if (!b) return;
-  b.setAttribute("aria-expanded", String(!c));
-  b.setAttribute("aria-label", c ? "Rozwiń menu" : "Zwiń menu");
-  b.title = (c ? "Rozwiń menu" : "Zwiń menu") + " ( [ )";
-  b.querySelector("span").textContent = c ? "Rozwiń menu" : "Zwiń menu";
-}
-function toggleNav() {
-  const c = $(".shell").classList.toggle("nav-collapsed");
-  try { localStorage.setItem("dp-nav", c ? "collapsed" : "open"); } catch { /* tryb prywatny – bez zapamiętania */ }
-  syncNavToggle();
-}
-syncNavToggle();
-// I6: dopóki nie wybierzesz ręcznie, menu dopasowuje się do szerokości (np. po obróceniu iPada)
-const NAV_AUTO = matchMedia("(min-width: 861px) and (max-width: 1179px)");
-NAV_AUTO.addEventListener?.("change", () => {
-  let pref = null; try { pref = localStorage.getItem("dp-nav"); } catch { /* tryb prywatny */ }
-  if (pref !== null) return;
-  $(".shell").classList.toggle("nav-collapsed", NAV_AUTO.matches); syncNavToggle();
-});
-document.addEventListener("keydown", e => {
-  if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || !$("#modal").hidden) return;
-  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
-  toggleNav();
-});
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#modal").hidden) closeModal(); });
 
 document.addEventListener("input", e => {
@@ -2300,6 +2305,6 @@ document.addEventListener("keydown", e => {  // wiersze dni w „Tydzień” dzi
     S.weekSel = S.week;  // zakładka „Tydzień” startuje od tego tygodnia; „Dziś” zawsze od bieżącego
     await route();
   } catch (e) {
-    $("#view").innerHTML = `<div class="card empty"><div class="big">⚠️</div><p>Nie udało się połączyć z serwerem: ${esc(e.message)}</p></div>`;
+    $("#view").innerHTML = `<div class="card empty"><div class="big">${ic("warn")}</div><p>Nie udało się połączyć z serwerem: ${esc(e.message)}</p></div>`;
   }
 })();
